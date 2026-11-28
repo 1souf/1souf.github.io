@@ -4622,24 +4622,31 @@ function renderArtists(){
   syncCardPlayBadges();
 }
 
-// The albums the artist page is currently showing, in render order, so a card
-// click can be resolved by index the way the Home shelves' clicks are.
-let artistPageAlbums = [];
+// The cards the artist page is currently showing, in render order, so a click
+// can be resolved by index the way the Home shelves' clicks are. Each entry
+// carries the artist the album is filed under as well as the album itself:
+// the "Featured On" block lists other people's albums, and opening one has to
+// go through its owner's tab.
+let artistPageCards = [];
 
 // An album card for the artist page. Same shell as the Home shelf's, minus the
-// artist name under the title - every card here belongs to the same artist, so
-// the line carries the track count instead.
-function artistPageCardHtml(idx, album){
+// artist name under the title - every card in the artist's own blocks belongs
+// to the same artist, so the line carries the track count instead. The
+// "Featured On" block is the exception, and passes an owner: those albums are
+// somebody else's, so the caption names them, as a link to their page the way
+// the Home cards do.
+function artistPageCardHtml(idx, album, ownerArtist){
   const coverUrl = (album.cover || "").trim();
   const coverHtml = /^https?:\/\//i.test(coverUrl)
     ? `<img src="${esc(coverUrl)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;home-card-fallback&quot;>NO COVER</div>'">`
     : `<div class="home-card-fallback">NO COVER</div>`;
   const n = album.songs.length;
+  const ownerHtml = ownerArtist ? artistLinkHtml(ownerArtist) + " • " : "";
   return `
     <button class="home-card" type="button" data-idx="${idx}" title="${esc(album.name)}">
       <div class="home-card-art">${coverHtml}${playBadge("Play this album")}</div>
       <div class="home-card-name">${esc(album.name)}</div>
-      <div class="home-card-meta">${n} track${n === 1 ? "" : "s"}</div>
+      <div class="home-card-meta">${ownerHtml}${n} track${n === 1 ? "" : "s"}</div>
     </button>`;
 }
 
@@ -4694,6 +4701,63 @@ function syncArtistSections(){
   page.querySelectorAll('.artist-section').forEach(syncArtistSection);
 }
 
+/* "Featured On": every album on somebody else's tab that this artist turns up
+   on. Two different things put them there, and an album needs only one:
+
+   1. One of their own songs was filed here. A song reaches another tab through
+      its "Original Era" cell, and the copy that lands there remembers where it
+      came from (fromArtist / fromAlbum), so a copy whose fromArtist is this
+      artist is one of theirs sitting on that album.
+
+   2. They are credited in a row's Feature(s) cell. That is what "featured"
+      actually means, and on its own it covers the artists who own no album
+      anywhere else - Future is on eight rows across other tabs and would
+      otherwise get no block at all. The names are matched with
+      splitFeatureCredits(), the same matcher that makes those names clickable
+      in a tracklist, so "Tyler, The Creator" stays one name and a name only
+      counts when it is a whole word.
+
+   Copies naming the album's own tab are that tab's internal business (a comp
+   re-filed as an edit) and count for nothing, and so does everything on this
+   artist's own tab - the blocks above already list those. An album that hits
+   both rules is still one card.
+
+   One card per album name per owner. A tab can hold the same name in two
+   blocks - a comp and an edits folder of the same project, or one album split
+   by a divider - and two cards reading "A Great Chaos — Ken Carson • 14
+   tracks" look like a bug rather than like two albums. The first block that
+   hits wins, which is also the one a click opens when the section is
+   ambiguous.
+
+   Ordered by the artist list and then by the sheet's own album order, so the
+   row reads the way the tabs are laid out rather than alphabetically. */
+function featuredOnAlbums(artistName){
+  const me = String(artistName || "").trim().toLowerCase();
+  if (!me) return [];
+  const out = [];
+  const seen = new Set();
+  for (const artist of ARTISTS) {
+    const owner = artist.name;
+    if (owner.trim().toLowerCase() === me) continue;
+    (DATA[owner] || []).forEach(album => {
+      if (album.isDivider) return;
+      const key = `${owner.trim().toLowerCase()}||${album.name.trim().toLowerCase()}`;
+      if (seen.has(key)) return;
+      const hit = (album.songs || []).some(song => {
+        if (song.crossListed) {
+          return String(song.fromArtist || "").trim().toLowerCase() === me;
+        }
+        return splitFeatureCredits(song.features)
+          .some(part => part.artist && part.artist.toLowerCase() === me);
+      });
+      if (!hit) return;
+      seen.add(key);
+      out.push({ artistName: owner, album });
+    });
+  }
+  return out;
+}
+
 function renderArtistPage(artistName){
   const albums = (DATA[artistName] || []).filter(a => !a.isDivider);
 
@@ -4717,24 +4781,41 @@ function renderArtistPage(artistName){
     group.albums.push(album);
   }
 
-  artistPageAlbums = [];
-  const sectionsHtml = groups.filter(g => g.albums.length).map((group, groupIndex) => {
-    const cards = group.albums.map(album => {
-      artistPageAlbums.push(album);
-      return artistPageCardHtml(artistPageAlbums.length - 1, album);
-    }).join("");
-    const n = group.albums.length;
-    const gridId = `artistGrid${groupIndex}`;
+  artistPageCards = [];
+  let sectionIndex = 0;
+  // One block, whatever it holds: the same head, the same one-row clamp, the
+  // same "Show All". The id has to be unique per block, so it comes from a
+  // counter rather than the group's position in the list.
+  const sectionHtml = (title, cards, n) => {
+    const gridId = `artistGrid${sectionIndex++}`;
     return `
       <section class="artist-section" data-collapsed="1">
         <div class="artist-section-head">
-          <h2 class="artist-section-title">${esc(group.title)}</h2>
+          <h2 class="artist-section-title">${esc(title)}</h2>
           <span class="artist-section-count">${n} album${n === 1 ? "" : "s"}</span>
           <button class="artist-showall" type="button" aria-expanded="false" aria-controls="${gridId}" hidden>Show All</button>
         </div>
         <div class="artist-album-grid" id="${gridId}">${cards}</div>
       </section>`;
-  }).join("");
+  };
+
+  const sectionsHtml = groups.filter(g => g.albums.length).map(group => sectionHtml(
+    group.title,
+    group.albums.map(album => {
+      artistPageCards.push({ artistName, album });
+      return artistPageCardHtml(artistPageCards.length - 1, album);
+    }).join(""),
+    group.albums.length
+  )).join("");
+
+  // Under Comps and Edits - the blocks above - the other artists' albums this
+  // one turns up on. Left out entirely when there are none, the way an empty
+  // divider never gets a block either.
+  const featured = featuredOnAlbums(artistName);
+  const featuredHtml = featured.length ? sectionHtml("Featured On", featured.map(({ artistName: owner, album }) => {
+    artistPageCards.push({ artistName: owner, album });
+    return artistPageCardHtml(artistPageCards.length - 1, album, owner);
+  }).join(""), featured.length) : "";
 
   el('content').innerHTML = `<div class="artist-page" id="artistView">
     <div class="artist-head">
@@ -4750,6 +4831,7 @@ function renderArtistPage(artistName){
       </div>
     </div>
     ${sectionsHtml}
+    ${featuredHtml}
   </div>`;
 
   const pageEl = el('artistView');
@@ -4759,8 +4841,8 @@ function renderArtistPage(artistName){
 
   // What each card stands for, so its badge knows whether it's the one loaded.
   pageEl.querySelectorAll('.home-card').forEach(card => {
-    const album = artistPageAlbums[parseInt(card.dataset.idx, 10)];
-    if (album) card._playAlbum = album;
+    const entry = artistPageCards[parseInt(card.dataset.idx, 10)];
+    if (entry) card._playAlbum = entry.album;
   });
 
   // Clamp before the browser paints, so a long block never flashes open first.
@@ -4780,14 +4862,20 @@ function renderArtistPage(artistName){
       syncArtistSection(section);
       return;
     }
+    // A "Featured On" caption names the artist the album belongs to and links
+    // to their page. That link is the document-level [data-artist] handler's,
+    // and this one is closer to the target, so it runs first and has to stand
+    // aside - otherwise the click would open the album as well.
+    if (e.target.closest('[data-artist]')) return;
     // Cards re-resolve against DATA rather than opening the object they were
     // built from, so a background sheet refresh that renamed or moved an album
-    // can't open a stale snapshot.
+    // can't open a stale snapshot. The owner is part of the lookup: the
+    // featured albums are filed on somebody else's tab.
     const card = e.target.closest('.home-card');
     if (!card) return;
-    const album = artistPageAlbums[parseInt(card.dataset.idx, 10)];
-    if (!album) return;
-    const match = findAlbumByNames(artistName, album.name, album.section);
+    const entry = artistPageCards[parseInt(card.dataset.idx, 10)];
+    if (!entry) return;
+    const match = findAlbumByNames(entry.artistName, entry.album.name, entry.album.section);
     if (!match) { showToast("That album isn't on the sheet anymore."); return; }
     // The badge is a control here too: play this album without opening it, or
     // toggle when it's already the one loaded.
