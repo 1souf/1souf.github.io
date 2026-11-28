@@ -4719,43 +4719,39 @@ function syncArtistSections(){
 
    Copies naming the album's own tab are that tab's internal business (a comp
    re-filed as an edit) and count for nothing, and so does everything on this
-   artist's own tab - the blocks above already list those. An album that hits
-   both rules is still one card.
+   artist's own tab - the blocks above already list those.
 
-   One card per album name per owner. A tab can hold the same name in two
-   blocks - a comp and an edits folder of the same project, or one album split
-   by a divider - and two cards reading "A Great Chaos — Ken Carson • 14
-   tracks" look like a bug rather than like two albums. The first block that
-   hits wins, which is also the one a click opens when the section is
-   ambiguous.
+   Nothing is merged, so a tab that keeps the same album name in two blocks -
+   Ken Carson's "A Great Chaos" is a comps folder and an edits folder, Carti's
+   "MUSIC - SORRY 4 DA WAIT" the same - gives two cards, because they are two
+   albums on the sheet and both really do carry this artist.
 
-   Ordered by the artist list and then by the sheet's own album order, so the
-   row reads the way the tabs are laid out rather than alphabetically. */
+   The row is shuffled on every render: it is a set of other people's albums
+   rather than a ranking, and a fixed order would have put whoever sits first
+   in the artist list at the front every single visit. */
 function featuredOnAlbums(artistName){
   const me = String(artistName || "").trim().toLowerCase();
   if (!me) return [];
   const out = [];
-  const seen = new Set();
   for (const artist of ARTISTS) {
     const owner = artist.name;
     if (owner.trim().toLowerCase() === me) continue;
     (DATA[owner] || []).forEach(album => {
       if (album.isDivider) return;
-      const key = `${owner.trim().toLowerCase()}||${album.name.trim().toLowerCase()}`;
-      if (seen.has(key)) return;
       const hit = (album.songs || []).some(song => {
-        if (song.crossListed) {
-          return String(song.fromArtist || "").trim().toLowerCase() === me;
-        }
+        // Their own song, filed here from another tab.
+        if (song.crossListed && String(song.fromArtist || "").trim().toLowerCase() === me) return true;
+        // Or a credit, on a native row *or* on a copy of somebody else's song:
+        // Carti's edits folder carries "JUMPIN (with Lil Uzi Vert)" as a copy
+        // of his own comps row, and the copy still names Uzi in Feature(s).
+        // Checking only native rows missed that whole folder.
         return splitFeatureCredits(song.features)
           .some(part => part.artist && part.artist.toLowerCase() === me);
       });
-      if (!hit) return;
-      seen.add(key);
-      out.push({ artistName: owner, album });
+      if (hit) out.push({ artistName: owner, album });
     });
   }
-  return out;
+  return shuffled(out);
 }
 
 function renderArtistPage(artistName){
