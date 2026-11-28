@@ -931,6 +931,46 @@
     color:#0c0c0c;
     font-size:.58rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
   }
+  /* A slow specular sweep across the NEW plate, the same way a light travels
+     over a glossy card. The plate is pure white, so a highlight band has
+     nowhere to go - white on white is nothing - and the shine is drawn as its
+     opposite instead: a soft band of shade crossing the badge. It sits on top
+     of the plate but disappears over the lettering, because near-black ink has
+     nothing left to darken, which is what makes it read as light passing
+     behind the printed word rather than washing the word out.
+
+     The band is a little over a quarter of the badge wide and parked well off
+     either edge, so the part of the timeline the eye actually sees is only the
+     middle of each cycle - one crossing of about 1.8s, then a wait of twice
+     that before it comes round again. The travel is linear on purpose: an eased
+     curve spends its time bunched up at the two ends, which are both off the
+     badge, so the crossing ends up half as long as the numbers suggest. Both
+     badges share the timing, so a list of them sweeps as one light source
+     instead of a chorus. */
+  .title-cell .t-new-tag,
+  .changelog-new-tag{position:relative; overflow:hidden;}
+  .title-cell .t-new-tag::after,
+  .changelog-new-tag::after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(105deg,
+      rgba(0,0,0,0) 36%,
+      rgba(0,0,0,.12) 45%,
+      rgba(0,0,0,.22) 50%,
+      rgba(0,0,0,.12) 55%,
+      rgba(0,0,0,0) 64%);
+    transform:translateX(-115%);
+    animation:newTagSweep 7.5s linear infinite;
+  }
+  @keyframes newTagSweep{
+    0%{transform:translateX(-115%);}
+    45%{transform:translateX(115%);}
+    100%{transform:translateX(115%);}
+  }
+  /* The plate still reads as NEW without the glint; the motion is decoration. */
+  @media (prefers-reduced-motion: reduce){
+    .title-cell .t-new-tag::after,
+    .changelog-new-tag::after{display:none;}
+  }
   .title-cell .t-features{color:var(--text-dim); font-size:.76rem; margin-top:2px;}
   /* A name in that line that has a tab behind it, same as the player bar's
      credit line - including the underline on hover, so the two read the same. */
