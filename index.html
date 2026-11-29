@@ -2673,19 +2673,30 @@ function fetchSheetData(sheetId, tabName){
 
    "Feature(s)" only means something on a SONG row (the featured
    artists shown under the track name). On an ALBUM HEADER row that
-   column does nothing else, so it doubles as a place to drop that
-   artist's profile picture: paste an image link into the Feature(s)
-   cell of any of that artist's album headers and the album page's
-   byline avatar picks up the first link it finds scanning that
-   artist's headers in sheet order (see extractUrl() and
-   artistProfilePic()). Leave every header's Feature(s) cell blank and
-   the byline just falls back to a plain initial.
+   column names the album's second artist, when there is one - see
+   below.
 
-   That same header cell can also name a SECOND artist for the album,
-   written next to the picture link - "Trippie Redd https://…/t.png"
-   (either order works). The link always starts with http(s), so the
-   two values need no separator: everything that isn't the link is the
-   name (see parseArtistCell()). The album's ARTIST line then reads
+   An artist's profile picture lives on a row of its own instead, the
+   INFO ROW: type "Info" into the Era column (and, the way a divider is
+   written, into the Name column too) and paste an image link into that
+   row's Feature(s) cell. One row per artist tab, holding the artist's
+   own details rather than any album's. That row is the ONLY source of
+   the picture - the byline avatar, the artist page portrait and the
+   home cards all read it through artistProfilePic(). Leave it out and
+   every avatar for that artist falls back to a plain initial, whatever
+   their album headers may still contain.
+
+   The info row is read before dividers are, so it is never treated as
+   one: it does not open a section and cannot leave the albums under it
+   labelled "Info".
+
+   The album header's Feature(s) cell names that SECOND artist, and a
+   link can still be written next to the name - "Trippie Redd
+   https://…/t.png" (either order works). The link always starts with
+   http(s), so the two values need no separator: everything that isn't
+   the link is the name (see parseArtistCell()). A link there no longer
+   means anything for the picture - it is stripped out of the name and
+   otherwise ignored. The album's ARTIST line then reads
    "Playboi Carti • Trippie Redd", and every track with features reads
    "Playboi Carti, Trippie Redd, <features>" instead of just
    "Playboi Carti, <features>".
@@ -3029,10 +3040,33 @@ function normalizeHexColor(raw){
   return "";
 }
 
+// The label an artist's info row carries in its first two columns. "Info" and
+// "Artist Info" are both accepted, in any case and with or without a trailing
+// colon: it is a word someone types into the sheet by hand, so it should not
+// have to be spelled exactly one way.
+function isInfoRowLabel(raw){
+  return /^(artist\s+)?info\s*:?$/i.test(String(raw || "").trim());
+}
+
+// Reads an info row into ARTIST_INFO. Its "Feature(s)" cell (the same column an
+// album header uses for its collab partner) holds the profile picture, so the
+// link is pulled out with extractUrl() instead of being taken as the whole
+// value - that way "pfp https://…" or a bare link both work. First non-empty
+// value wins, so two info rows cannot fight over the same field.
+function readArtistInfoRow(row, idx, artistName){
+  const info = ARTIST_INFO[artistName] || (ARTIST_INFO[artistName] = {});
+  const pfp = extractUrl(row[idx.features]);
+  if (pfp && !info.pfp) info.pfp = pfp;
+}
+
 function buildAlbumsFromRows(rows, artistName){
   const albums = [];
   let current = null;
   let currentSection = ""; // divider label an album falls under, e.g. "Comps"
+
+  // The info row is the only place an artist's own details come from, so
+  // whatever the previous load put here goes before this one is read.
+  delete ARTIST_INFO[artistName];
 
   const headerLabels = (rows[0] || []).map(h => String(h || "").trim().toLowerCase());
   const col = (label) => headerLabels.indexOf(label.toLowerCase());
@@ -3056,6 +3090,16 @@ function buildAlbumsFromRows(rows, artistName){
     const a = String(row[0] || "").trim();
     const b = String(row[idx.name] || "").trim();
 
+    // INFO ROW — "Info" in the Era column, written like a divider (usually in
+    // the Name column as well). It is data, not a separator: it carries the
+    // artist's own details, today the profile picture in the Feature(s) cell.
+    // Read before the divider branch below so it can never be mistaken for one
+    // and leave the albums underneath it labelled "Info".
+    if (isInfoRowLabel(a) && (b === "" || b.toLowerCase() === a.toLowerCase())) {
+      readArtistInfoRow(row, idx, artistName);
+      continue;
+    }
+
     // SECTION DIVIDER — a purely visual separator row in the sheet where
     // the same label (e.g. "Comps", "Edits") is typed into every column.
     // Detected as: Era column and Name column hold the exact same text.
@@ -3069,8 +3113,12 @@ function buildAlbumsFromRows(rows, artistName){
     // A = empty
     // Name column = album name
     if (a === "" && b !== "") {
-      // The header's Feature(s) cell carries the artist picture and, if
-      // present, a second artist's name - see parseArtistCell().
+      // The header's Feature(s) cell names the album's second artist, when
+      // there is one - that is what makes the album a collab. A profile-picture
+      // link in the same cell is stripped out of the name but no longer used as
+      // the artist's picture: that now comes from the tab's info row alone (see
+      // readArtistInfoRow), so a link left behind in a header simply does
+      // nothing.
       const headerArtist = parseArtistCell(row[idx.features]);
       current = {
         name: b,
@@ -3081,7 +3129,6 @@ function buildAlbumsFromRows(rows, artistName){
         cover: String(row[idx.cover] || ""),
         discordLink: String(row[idx.discord] || "").trim(),
         downloadLink: String(row[idx.link] || "").trim(),
-        pfpLink: headerArtist.link,
         coArtist: headerArtist.name,
         // Manual theme color: a hex code pasted into the "Original Era"
         // column (5th column, index 4) of the album header row. That
@@ -3269,23 +3316,26 @@ async function loadArtist(artist){
 // Pulls the first http(s) URL out of an arbitrary cell string, trimming
 // any trailing punctuation that isn't really part of the link (a
 // closing paren, a comma, a period tacked on at the end of a
-// sentence). Used to read an artist profile-picture link out of an
-// album header's "Feature(s)" cell - see the comment above
-// buildAlbumsFromRows(). Returns "" when the cell has no link in it.
+// sentence). Used to read the profile-picture link out of an info row's
+// "Feature(s)" cell - see readArtistInfoRow() - and to strip a link out
+// of an album header's collab cell. Returns "" when the cell has no
+// link in it.
 function extractUrl(raw){
   const m = String(raw || "").match(/https?:\/\/\S+/i);
   if (!m) return "";
   return m[0].replace(/[)\]}>,.;!]+$/, "");
 }
 
-// The "Feature(s)" cell of an ALBUM HEADER row can hold two things: the
-// profile-picture link described above, and - optionally - the name of a
-// second artist for that album. Links always start with http(s), so the two
-// values need no separator convention: whatever is left once the link is
-// taken out is the name. Either order works ("Trippie Redd https://…" or
-// "https://… Trippie Redd"), and separators people naturally put around the
-// link (commas, dashes, bullets, brackets) are trimmed off the name. Returns
-// { name:"", link:"" } when the cell has neither.
+// The "Feature(s)" cell of an ALBUM HEADER row names the album's second artist,
+// when there is one. A profile-picture link can still be sitting in that cell
+// from when pictures were read from headers; links always start with http(s), so
+// the two values need no separator convention and the link is simply taken out,
+// leaving the name - either order works ("Trippie Redd https://…" or
+// "https://… Trippie Redd"). Separators people naturally put around the link
+// (commas, dashes, bullets, brackets) are trimmed off the name. The link itself
+// is no longer used for anything - the artist's picture comes from their info
+// row (readArtistInfoRow). Returns { name:"", link:"" } when the cell has
+// neither.
 function parseArtistCell(raw){
   const text = String(raw || "").trim();
   const link = extractUrl(text);
@@ -3420,6 +3470,13 @@ function isRecentDate(dateStr, maxDays = 7){
 /* ---------------- rendering ---------------- */
 
 let DATA = {}; // { artistName: [albums] }
+
+// Artist-level details that belong to the artist rather than to any one album
+// on their tab, read from that tab's INFO ROW - a row with "Info" in the Era
+// and Name columns, written the same way a section divider is. Rebuilt from
+// scratch by buildAlbumsFromRows() on every load (live or cached), so the sheet
+// stays the only source of truth. Shape: { artistName: { pfp: "https://…" } }
+let ARTIST_INFO = {};
 
 // Total count of edits pulled across every connected artist tab. Each
 // song row counts once even if it's also cross-listed into another
@@ -5122,18 +5179,16 @@ function renderDemoBanner(){
   slot.innerHTML = `<div class="demo-banner"><span><b>Demo data</b> — this is sample content, not your live sheet. Set <code>spreadsheetId</code> in the CONFIG block (top of index.html) to go live.</span></div>`;
 }
 
-// An artist's avatar picture is whatever extractUrl() found in
-// the first (in sheet order) of that artist's album headers that has a
-// link in its "Feature(s)" cell — see the comment above
-// buildAlbumsFromRows() and the pfpLink field set there. Returns "" if
-// none of the artist's headers have one, which just means the album
-// byline falls back to the plain initial below.
+// An artist's avatar picture is the link on their tab's INFO ROW - see
+// readArtistInfoRow() above buildAlbumsFromRows(). That row is deliberately the
+// only source: an album header's Feature(s) cell is there to name a collab
+// partner, and reading a picture out of it as well made an artist's face depend
+// on which album happened to sit first on their tab. Returns "" when the tab has
+// no info row, or an info row with no link in it - which just means every avatar
+// for that artist falls back to the plain initial below.
 function artistProfilePic(artistName){
-  const albums = DATA[artistName] || [];
-  for (const album of albums) {
-    if (!album.isDivider && album.pfpLink) return album.pfpLink;
-  }
-  return "";
+  const info = ARTIST_INFO[artistName];
+  return (info && info.pfp) || "";
 }
 
 // Muted, on-theme fallback shades for artists with no picture link set
