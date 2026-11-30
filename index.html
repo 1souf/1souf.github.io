@@ -2039,6 +2039,74 @@
         rgba(var(--bg-elevated-rgb),.96) 100%);
     }
   }
+
+  /* ---------- release-day balloons (easter egg) ----------
+     A comp whose release date lands on today's calendar day opens with a
+     bunch of balloons climbing the screen. All of it is decoration: the
+     field never takes pointer events, and it is layered above the page and
+     the player bar (72) but below the modals (80) and the cover viewer
+     (200), so anything the visitor actually opened stays on top of it.
+
+     The shapes are deliberately plain - one flat colour, a small knot and a
+     thin string. Shading and drop shadows only read as noise at this size,
+     and a solid silhouette is what makes a balloon look like a balloon.
+
+     The motion is split across two elements. The outer one owns the climb
+     and nothing else; the inner one owns the sway and the spin. A single
+     transform could not do both without locking the sway's speed to the
+     flight time, since it would have to live in the same keyframes. */
+  .balloon-field{
+    position:fixed; inset:0; z-index:75; pointer-events:none; overflow:hidden;
+  }
+  .balloon{
+    position:absolute; left:var(--x); bottom:0;
+    width:var(--w); height:calc(var(--w) * 1.2);
+    /* --x is the balloon's centre line, so a wide one at the edge of the
+       screen still hangs inside the frame instead of being cut in half. */
+    margin-left:calc(var(--w) / -2);
+    /* `both`, not `forwards`: the climb is staggered, and without the
+       backwards half of the fill a balloon waits out its delay fully visible
+       on the bottom edge - which is what made the bunch look parked along the
+       foot of the page the moment it opened. */
+    animation:balloonRise var(--d) linear var(--delay) both;
+    will-change:transform;
+  }
+  @keyframes balloonRise{
+    /* Start a full balloon - plus its knot and string - below the foot of the
+       page, measured off the balloon itself instead of a fixed offset. A flat
+       140px was fine for small balloons but a wide screen gets 200px-tall
+       ones, and their shoulders peeked over the bottom edge while they waited
+       out their delay, which is what made the bunch look parked there. */
+    from{transform:translate3d(0, calc(100% + var(--w) * 0.62 + 10px), 0);}
+    to{transform:translate3d(0, -165vh, 0);}
+  }
+  .balloon-body{
+    position:relative; display:block; width:100%; height:100%;
+    border-radius:50%;
+    background:var(--c);
+    /* Rotating about the foot makes the balloon pivot on its string rather
+       than spin around its middle. */
+    transform-origin:50% 100%;
+    animation:balloonSway var(--sd) ease-in-out var(--delay) infinite alternate;
+  }
+  @keyframes balloonSway{
+    from{transform:translateX(calc(var(--drift) * -1)) rotate(calc(var(--tilt) * -1));}
+    to{transform:translateX(var(--drift)) rotate(var(--tilt));}
+  }
+  /* The tied-off point at the foot of the balloon. */
+  .balloon-body::before{
+    content:""; position:absolute; left:50%; bottom:-7px;
+    width:11px; height:9px; margin-left:-5.5px;
+    background:var(--c);
+    clip-path:polygon(0 0, 100% 0, 50% 100%);
+  }
+  /* One thin curve, sized off the balloon so it stays in proportion. */
+  .balloon-body::after{
+    content:""; position:absolute; left:50%; top:calc(100% - 3px);
+    width:calc(var(--w) * 0.32); height:calc(var(--w) * 0.6);
+    margin-left:calc(var(--w) * -0.16);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 44'%3E%3Cpath d='M11 1c0 8 7 12 7 20 0 9-7 12-7 22' fill='none' stroke='rgba(255,255,255,.34)' stroke-width='1.2'/%3E%3C/svg%3E") no-repeat center top / 100% 100%;
+  }
 </style>
 <script>
   /* Runs before the body paints: a collapsed rail has to be collapsed on the
@@ -5443,6 +5511,185 @@ function scheduleTopBarTintSync(){
 }
 document.querySelector('.main').addEventListener('scroll', scheduleTopBarTintSync, { passive: true });
 
+/* ---------------- release-day balloons (easter egg) ----------------
+
+   A comp that is "out today" opens with a bunch of balloons climbing the
+   page. "Today" means the same calendar day as the release date on the
+   sheet, with the year thrown away - the date the sheet carries is the one
+   the comp came out, and its anniversary is the day worth celebrating, so a
+   comp dated Nov 29 2026 still gets its balloons on Nov 29 2029. */
+
+// Month names are matched on their first three letters, so "September",
+// "Sept" and "Sep." all land on the same month.
+const CAL_MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+
+// Reads the date shapes the sheet is written in and returns {y,m,d}, or null
+// when the cell holds something that isn't a date ("TBD", a note, a blank).
+// Done by hand rather than with new Date(): the string forms below are all
+// parsed as UTC midnight, and reading the month/day back in local time
+// shifts them by a day for anyone west of Greenwich.
+//
+// The patterns are not anchored, so a cell that carries a note around the
+// date - "Nov 29, 2026 (first leak)" - still reads. Nothing else on the sheet
+// is a date, so there is no second format for these to collide with.
+function parseCalendarDate(raw){
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  const ok = (y, m, d) => (y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= 31) ? { y, m, d } : null;
+  let hit;
+
+  // 2026-11-29 - the only order that can't be misread, so it goes first.
+  // (?!\d) rather than \b at the end so a pasted ISO timestamp - "…-29T10:00Z"
+  // - still reads as its day.
+  hit = s.match(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/);
+  if (hit) return ok(+hit[1], +hit[2], +hit[3]);
+
+  // "Nov 29, 2026" / "November 29 2026" / "Nov. 29th, 2026"
+  hit = s.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/);
+  if (hit) {
+    const m = CAL_MONTHS.indexOf(hit[1].slice(0, 3).toLowerCase()) + 1;
+    if (m) return ok(+hit[3], m, +hit[2]);
+  }
+
+  // "29 Nov 2026"
+  hit = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/);
+  if (hit) {
+    const m = CAL_MONTHS.indexOf(hit[2].slice(0, 3).toLowerCase()) + 1;
+    if (m) return ok(+hit[3], m, +hit[1]);
+  }
+
+  // 29/11/2026 - day first, which is how the rest of the sheet writes dates.
+  // A first number that can't be a month means it was typed the other way
+  // round, so the two swap.
+  hit = s.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/);
+  if (hit) {
+    let a = +hit[1], b = +hit[2];
+    if (b > 12 && a <= 12) { const t = a; a = b; b = t; }
+    return ok(+hit[3], b, a);
+  }
+
+  return null;
+}
+
+function releasedOnThisDay(dateStr){
+  const date = parseCalendarDate(dateStr);
+  if (!date) return false;
+  const now = new Date();
+  return date.m === now.getMonth() + 1 && date.d === now.getDate();
+}
+
+// Only comps qualify, and only ones that carry a real date - an album with a
+// blank Release & File Date simply never fires.
+function isCompOutToday(album){
+  if (!album || album.isDivider) return false;
+  if ((album.section || "").trim().toLowerCase() !== "comps") return false;
+  return releasedOnThisDay(album.releaseDate);
+}
+
+const BALLOON_COLORS = [
+  "#ff4d6d", "#ff8a3d", "#ffd23f", "#7bd389", "#3ddc97",
+  "#4cc9f0", "#4d7cff", "#9b5de5", "#f15bb5", "#e63946",
+  "#ffb703", "#00bbf9"
+];
+
+let balloonFieldTimer = 0;
+
+function launchBalloons(){
+  // A screenful of things flying up the page is exactly what this preference
+  // is asking not to see, so there is no toned-down version - none at all.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // One bunch at a time: opening another dated comp while the last lot is
+  // still climbing replaces them rather than stacking a second field.
+  document.querySelectorAll(".balloon-field").forEach(f => f.remove());
+  clearTimeout(balloonFieldTimer);
+
+  const vw = window.innerWidth;
+
+  // One balloon per LANE, and a lane is always wider than everything its
+  // balloon can swing through - so two of them can never touch, at any point
+  // in either flight, whatever their timings. Sparse on purpose: the corridors
+  // between them are what make it read as balloons drifting up the page
+  // instead of a row of them.
+  const count = vw < 420 ? 3 : vw < 700 ? 4
+              : Math.max(4, Math.min(6, Math.round(vw / 240)));
+
+  // 3vw of clear space at each edge; the rest splits into equal lanes.
+  const laneLeft = vw * 0.03;
+  const laneW = (vw * 0.94) / count;
+  // The corridor between two neighbours, taken out of the lane first - the
+  // balloons live in whatever is left, so a wider gap never squeezes them
+  // together, it just makes them smaller. Grows with the viewport.
+  const gap = Math.min(90, Math.max(16, vw * 0.055));
+  const budget = Math.max(20, (laneW - gap) / 2);
+  // And a ceiling on the body itself, so a very wide screen spends the extra
+  // room on air rather than on balloons the size of the whole lane.
+  const widthCap = 150;
+
+  // Shuffled so the same colours don't land in the same lanes every open.
+  const colors = BALLOON_COLORS.slice();
+  for (let i = colors.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [colors[i], colors[j]] = [colors[j], colors[i]];
+  }
+
+  const field = document.createElement("div");
+  field.className = "balloon-field";
+  field.setAttribute("aria-hidden", "true");
+
+  let last = 0;
+  for (let i = 0; i < count; i++) {
+    const tilt = 2 + Math.random() * 3;
+    const drift = 5 + Math.random() * 6;
+    const sin = Math.sin(tilt * Math.PI / 180);
+
+    // How far the silhouette can reach from its own centre line: half the
+    // body, the sideways drift, and the extra the rotation throws out at the
+    // top corner (a 1.2w-tall body pivoting about its foot).
+    const reach = w => w / 2 + drift + w * 1.2 * sin;
+
+    // Largest body that still fits the budget with that reach.
+    const maxW = Math.min(widthCap,
+      Math.max(34, (budget - drift) / (0.5 + 1.2 * sin)));
+    // 75-100% of it, so neighbouring gaps are not all the same width.
+    const w = maxW * (0.75 + Math.random() * 0.25);
+
+    // Only whatever room is left inside the lane - a big balloon sits dead
+    // centre, a small one gets nudged, and neither can cross into the next.
+    const slack = Math.max(0, budget - reach(w));
+    const x = laneLeft + laneW * (i + 0.5) + (Math.random() * 2 - 1) * slack;
+
+    // The whole bunch has to leave the ground together - a long delay spread
+    // leaves the tail of the bunch waiting a beat after the first ones are
+    // already halfway up, which reads as a second, late wave rather than one
+    // release. Height variation comes from the spread in DURATION instead:
+    // same start, different speeds, so they still spread out as they climb.
+    const d = 4.6 + Math.random() * 2.2;
+    const delay = Math.random() * 2.4;
+    last = Math.max(last, delay + d);
+
+    const balloon = document.createElement("span");
+    balloon.className = "balloon";
+    balloon.style.cssText = [
+      `--x:${x.toFixed(1)}px`,
+      `--w:${w.toFixed(1)}px`,
+      `--c:${colors[i % colors.length]}`,
+      `--d:${d.toFixed(2)}s`,
+      `--delay:${delay.toFixed(2)}s`,
+      `--sd:${(2.4 + Math.random() * 1.8).toFixed(2)}s`,
+      `--drift:${drift.toFixed(1)}px`,
+      `--tilt:${tilt.toFixed(1)}deg`
+    ].join(";");
+    balloon.innerHTML = '<span class="balloon-body"></span>';
+    field.appendChild(balloon);
+  }
+
+  document.body.appendChild(field);
+  // The field holds nothing interactive, but leaving finished animations in
+  // the DOM is pointless - drop it once the last balloon is clear.
+  balloonFieldTimer = setTimeout(() => field.remove(), Math.ceil((last + 0.8) * 1000));
+}
+
 function selectAlbum(artistName, album){
   selectedArtistPage = null;
   selectedArtistName = artistName;
@@ -5452,6 +5699,11 @@ function selectAlbum(artistName, album){
   // stays highlighted while it's open.
   setActiveTab(null);
   renderCaseFile(artistName, album);
+  // Fires on every open of the album - a deep link, a Home card, a comp tag,
+  // the "More from" row - but not on refreshInPlace()'s background re-render
+  // of the page that is already on screen, since that never comes through
+  // here. That is the difference between "opened it" and "it got reloaded".
+  if (isCompOutToday(album)) launchBalloons();
   // The page itself never scrolls - .main is the scrolling pane - so swapping
   // the album's HTML leaves it at whatever offset the last album was scrolled
   // to. Reset it here (not inside renderCaseFile) so opening an album always
