@@ -718,6 +718,24 @@
   }
   .artist-meta{display:flex; gap:18px; flex-wrap:wrap; font-size:.74rem; color:var(--text-dim); margin-top:12px; line-height:16px;}
   .artist-meta b{color:var(--text); font-weight:500;}
+  /* The artist's own description, from the Notes cell of their tab's info row.
+     Three lines, then "Read More" - a bio is several paragraphs and the
+     catalogue underneath it is the reason anyone is here. No line-clamp here:
+     a clamp always clips whatever sits past the text, so the button inside the
+     paragraph would vanish and one after it would drop to a line of its own.
+     The text is measured and cut in layoutArtistBio() instead, so the button
+     shares the third line and the block is exactly three lines tall. */
+  .artist-bio{margin-top:18px; max-width:66ch;}
+  .artist-bio-text{
+    font-size:.82rem; line-height:1.62; color:var(--text-dim); margin:0;
+    /* The cell's paragraph breaks are real newlines - pre-wrap keeps them as
+       breaks instead of collapsing them into spaces. It also means the markup
+       has to put the button straight after the span: any whitespace between
+       the two would render as a line break of its own. */
+    white-space:pre-wrap;
+  }
+  .artist-bio .album-desc-more{margin-left:.6ch;}
+  .artist-bio .album-desc-more:hover{color:var(--stamp-fixed);}
   .artist-section{margin-top:34px;}
   .artist-section-head{display:flex; align-items:baseline; gap:10px; margin:0 0 15px;}
   .artist-section-title{
@@ -3218,15 +3236,23 @@ function isInfoRowLabel(raw){
   return /^(artist\s+)?info\s*:?$/i.test(String(raw || "").trim());
 }
 
-// Reads an info row into ARTIST_INFO. Its "Feature(s)" cell (the same column an
-// album header uses for its collab partner) holds the profile picture, so the
-// link is pulled out with extractUrl() instead of being taken as the whole
-// value - that way "pfp https://…" or a bare link both work. First non-empty
-// value wins, so two info rows cannot fight over the same field.
+// Reads an info row into ARTIST_INFO. Two fields so far:
+//
+//   Notes (column C)     the artist's description - the same column an album
+//                        header uses for its blurb, so it reads as prose and
+//                        can hold paragraphs.
+//   Feature(s) (column G) the profile picture, pulled out with extractUrl()
+//                        instead of being taken as the whole value, so "pfp
+//                        https://…" or a bare link both work.
+//
+// First non-empty value wins for each, so two info rows cannot fight over the
+// same field.
 function readArtistInfoRow(row, idx, artistName){
   const info = ARTIST_INFO[artistName] || (ARTIST_INFO[artistName] = {});
   const pfp = extractUrl(row[idx.features]);
   if (pfp && !info.pfp) info.pfp = pfp;
+  const description = String(idx.notes >= 0 ? (row[idx.notes] || "") : "").trim();
+  if (description && !info.description) info.description = description;
 }
 
 function buildAlbumsFromRows(rows, artistName){
@@ -5027,6 +5053,16 @@ function renderArtistPage(artistName){
     return artistPageCardHtml(artistPageCards.length - 1, album, owner);
   }).join(""), featured.length) : "";
 
+  const description = artistDescription(artistName);
+  // Clamped to a few lines rather than printed whole: an artist bio runs to
+  // several paragraphs, and the albums below it are the point of the page.
+  // "Read More" opens the same box an album's description uses. It lives
+  // inside the paragraph so it flows onto the last line - see layoutArtistBio.
+  const bioHtml = description ? `
+      <div class="artist-bio">
+        <p class="artist-bio-text" id="artistBioText"><span id="artistBioBody"></span><button type="button" class="album-desc-more" id="artistBioMore">Read More</button></p>
+      </div>` : "";
+
   el('content').innerHTML = `<div class="artist-page" id="artistView">
     <div class="artist-head">
       <div class="artist-banner" aria-hidden="true"></div>
@@ -5038,6 +5074,7 @@ function renderArtistPage(artistName){
           <span>RELEASES: <b>${albums.length}</b></span>
           <span>EDITS: <b>${artistEditCount(artistName)}</b></span>
         </div>
+        ${bioHtml}
       </div>
     </div>
     ${sectionsHtml}
@@ -5048,6 +5085,12 @@ function renderArtistPage(artistName){
   const portraitEl = pageEl.querySelector('.artist-portrait-avatar');
   if (portraitEl) applyArtistAvatar(portraitEl, artistName);
   applyArtistBanner(pageEl.querySelector('.artist-head'), artistName);
+
+  const bioMore = el('artistBioMore');
+  if (bioMore) {
+    bioMore.addEventListener('click', () => openDescModal(`About ${artistName}`, description));
+    layoutArtistBio(description);
+  }
 
   // What each card stands for, so its badge knows whether it's the one loaded.
   pageEl.querySelectorAll('.home-card').forEach(card => {
@@ -5390,6 +5433,100 @@ function renderDemoBanner(){
 function artistProfilePic(artistName){
   const info = ARTIST_INFO[artistName];
   return (info && info.pfp) || "";
+}
+
+// The same info row's Notes cell: the artist's own description, shown under
+// their name on the artist page. "" for an artist whose tab has no info row -
+// the block simply isn't drawn then.
+function artistDescription(artistName){
+  const info = ARTIST_INFO[artistName];
+  return (info && info.description) || "";
+}
+
+/* ---------------- artist bio teaser ----------------
+   Three lines of bio, ending in "… READ MORE" on that same third line, with no
+   spare row underneath. CSS can't express that: -webkit-line-clamp clips
+   everything after the text, so a button inside the paragraph disappears and
+   one after it lands on a line of its own. So the text is cut here instead -
+   at a word boundary, re-measured until the cut plus the button fits. The full
+   string is cached on the element so a resize can re-cut without the sheet. */
+const ARTIST_BIO_LINES = 3;
+
+// One line break per paragraph. The modal keeps the blank lines (it is
+// white-space:pre-line), but a teaser three lines tall can't spend one of them
+// on empty space and still say anything.
+function artistBioPreviewText(description){
+  return String(description || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
+// Back up to the previous space so the cut lands between words - unless that
+// space is a long way back, in which case a mid-word cut reads better than a
+// third of the line going missing.
+function artistBioCut(str){
+  const trimmed = str.replace(/\s+$/, "");
+  const at = trimmed.lastIndexOf(" ");
+  return (at > 0 && at > trimmed.length - 26) ? trimmed.slice(0, at) : trimmed;
+}
+
+function layoutArtistBio(rawText){
+  const p = el('artistBioText');
+  const body = el('artistBioBody');
+  const more = el('artistBioMore');
+  if (!p || !body || !more) return;
+  if (typeof rawText === 'string') p._bioFull = artistBioPreviewText(rawText);
+  const full = p._bioFull || "";
+  if (!full) { more.hidden = true; return; }
+
+  // Written before anything is measured: if the page turns out to be hidden, or
+  // something stops the retry below, the reader still gets the whole bio rather
+  // than an empty paragraph with a button floating after it.
+  body.textContent = full;
+
+  // A hidden ancestor makes every measurement zero, which would look like "the
+  // whole bio fits" and hide a button that is needed. Give it a second or so.
+  if (!p.getClientRects().length) {
+    more.hidden = true;
+    p._bioTries = (p._bioTries || 0) + 1;
+    if (p._bioTries < 90) requestAnimationFrame(() => layoutArtistBio());
+    return;
+  }
+
+  const lineHeight = parseFloat(getComputedStyle(p).lineHeight) || 21;
+  const maxHeight = Math.ceil(lineHeight * ARTIST_BIO_LINES) + 1;
+  const fits = () => p.scrollHeight <= maxHeight;
+
+  // Measured with the button already in place: if the whole bio fits next to
+  // it, there is nothing to reveal and the block stays a plain paragraph.
+  more.hidden = false;
+  if (fits()) { more.hidden = true; return; }
+
+  let lo = 0, hi = full.length, best = "";
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const candidate = artistBioCut(full.slice(0, mid));
+    body.textContent = candidate + "…";
+    if (fits()) { best = candidate; lo = mid + 1; } else { hi = mid - 1; }
+  }
+  body.textContent = best + "…";
+}
+
+// The measure is a ch width and the line height is in rem, so a resize - or a
+// late font swap - changes how much fits. Redoing it is a dozen reflows on one
+// paragraph, cheap enough to just repeat.
+let artistBioRelayout = 0;
+function scheduleArtistBioLayout(){
+  if (!el('artistBioText')) return;
+  clearTimeout(artistBioRelayout);
+  artistBioRelayout = setTimeout(() => layoutArtistBio(), 120);
+}
+window.addEventListener('resize', scheduleArtistBioLayout);
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(scheduleArtistBioLayout, () => {});
 }
 
 // Muted, on-theme fallback shades for artists with no picture link set
