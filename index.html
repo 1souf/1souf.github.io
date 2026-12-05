@@ -671,7 +671,11 @@
      sheet's own dividers so comps and edits each get their own block. */
   .artist-page{padding:20px 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
   body:not(.has-player) .artist-page{padding-bottom:var(--player-gap);}
-  .artist-head{position:relative; isolation:isolate; display:flex; gap:30px; align-items:stretch; flex-wrap:wrap; margin-bottom:30px;}
+  .artist-head{position:relative; isolation:isolate; display:flex; gap:30px; align-items:stretch; flex-wrap:wrap; margin-bottom:30px;
+    /* Named so the bio can ask how wide the header itself is: the sidebar eats
+       a variable slice of the window, so a viewport breakpoint would drop the
+       note to its own row at the wrong size. */
+    container-type:inline-size; container-name:artisthead;}
   /* One flat band of the artist's colour (--artist-tint, the average of their
      picture, set from JS) running the full width of the column. It used to be
      two ellipses anchored top-left, which read as a spotlight sitting behind
@@ -725,14 +729,49 @@
      paragraph would vanish and one after it would drop to a line of its own.
      The text is measured and cut in layoutArtistBio() instead, so the button
      shares the third line and the block is exactly three lines tall. */
-  .artist-bio{margin-top:18px; max-width:66ch;}
+  /* Its own column, on the right, rather than stacked under the meta line:
+     stacked there it made the header taller and, because the name column is
+     bottom-aligned, shoved the name and the counts up with it. As a sibling of
+     that column the header is still the portrait's height, so the name lands
+     where it lands for an artist with no bio at all. Bottom-aligned so the note
+     shares the meta line's baseline instead of floating beside the portrait. */
+  .artist-bio{
+    flex:0 1 480px; min-width:250px;
+    align-self:flex-end; margin-left:auto;
+    position:relative; padding-left:18px;
+  }
+  /* The rule down its edge is the artist's own colour - the same hue the banner
+     is washed with, lifted so a single pixel of it can actually be seen -
+     fading out at the bottom the way the banner does. That is what keeps the
+     note looking like part of this header instead of a card dropped next to it. */
+  .artist-bio::before{
+    content:""; position:absolute; left:0; top:2px; bottom:1px; width:1px;
+    background:linear-gradient(to bottom,
+      rgb(var(--artist-accent, 150 150 160) / .9),
+      rgb(var(--artist-accent, 150 150 160) / .05));
+  }
+  .artist-bio-label{
+    font-family:var(--mono); font-size:.6rem; letter-spacing:.17em;
+    text-transform:uppercase; color:rgb(var(--artist-accent, 150 150 160) / .82);
+    margin:0 0 7px;
+  }
   .artist-bio-text{
     font-size:.82rem; line-height:1.62; color:var(--text-dim); margin:0;
+    /* When the note has a whole row to itself the text would otherwise run the
+       full width of the page - well past a comfortable measure - so it keeps a
+       reading width of its own and leaves the rest of the row empty. */
+    max-width:66ch;
     /* The cell's paragraph breaks are real newlines - pre-wrap keeps them as
        breaks instead of collapsing them into spaces. It also means the markup
        has to put the button straight after the span: any whitespace between
        the two would render as a line break of its own. */
     white-space:pre-wrap;
+  }
+  /* Too narrow for three columns: the note takes the whole row instead of
+     sitting right-aligned in the second one with nothing beside it. Declared
+     after .artist-bio so it wins on source order - same specificity. */
+  @container artisthead (max-width: 980px){
+    .artist-bio{flex:1 1 100%; min-width:0; align-self:stretch; margin-left:0;}
   }
   .artist-bio .album-desc-more{margin-left:.6ch;}
   .artist-bio .album-desc-more:hover{color:var(--stamp-fixed);}
@@ -1899,6 +1938,9 @@
     .artist-page{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
     body:not(.has-player) .artist-page{padding-bottom:var(--player-gap);}
     .artist-head{gap:18px; margin-bottom:24px;}
+    /* The header stacks here, so the note takes the full width of its own row
+       rather than squeezing in beside the name. */
+    .artist-bio{flex:1 1 100%; min-width:0; align-self:stretch; margin-left:0;}
     /* The page's own padding is 18px here and the header stacks, so the band
        is re-anchored to that padding box; the fade stays matched to the gap
        below the head (24 + 28 margins collapse to 28). */
@@ -5058,8 +5100,10 @@ function renderArtistPage(artistName){
   // several paragraphs, and the albums below it are the point of the page.
   // "Read More" opens the same box an album's description uses. It lives
   // inside the paragraph so it flows onto the last line - see layoutArtistBio.
+  // Sits outside .artist-head-col so the name block is untouched by it.
   const bioHtml = description ? `
       <div class="artist-bio">
+        <div class="artist-bio-label">About</div>
         <p class="artist-bio-text" id="artistBioText"><span id="artistBioBody"></span><button type="button" class="album-desc-more" id="artistBioMore">Read More</button></p>
       </div>` : "";
 
@@ -5074,8 +5118,7 @@ function renderArtistPage(artistName){
           <span>RELEASES: <b>${albums.length}</b></span>
           <span>EDITS: <b>${artistEditCount(artistName)}</b></span>
         </div>
-        ${bioHtml}
-      </div>
+      </div>${bioHtml}
     </div>
     ${sectionsHtml}
     ${featuredHtml}
@@ -5450,7 +5493,7 @@ function artistDescription(artistName){
    one after it lands on a line of its own. So the text is cut here instead -
    at a word boundary, re-measured until the cut plus the button fits. The full
    string is cached on the element so a resize can re-cut without the sheet. */
-const ARTIST_BIO_LINES = 3;
+const ARTIST_BIO_LINES = 4;
 
 // One line break per paragraph. The modal keeps the blank lines (it is
 // white-space:pre-line), but a teaser three lines tall can't spend one of them
@@ -5654,6 +5697,17 @@ function fallbackBannerTint(name){
   return hslToRgb(hashStr(name) % 360, 0.18, 0.26).join(" ");
 }
 
+// The banner tint is deliberately dark - it is a 45% wash sitting behind the
+// header, so anything lighter would flood it. A 1px rule in that colour is
+// invisible against it, so the bio's edge and label take the same hue lifted
+// into a readable range: same colour family, still quiet, but actually seen.
+function accentTint(tint){
+  const parts = String(tint).trim().split(/\s+/).map(Number);
+  if (parts.length !== 3 || parts.some(n => !isFinite(n))) return "150 150 160";
+  const [h, s, l] = rgbToHsl(parts[0], parts[1], parts[2]);
+  return hslToRgb(h, Math.min(0.52, Math.max(0.26, s)), Math.min(0.72, l + 0.33)).join(" ");
+}
+
 // Averages a picture the browser is allowed to read. Resolves null when the
 // host doesn't send CORS headers (the image loads, but drawing it taints the
 // canvas) or when it fails outright.
@@ -5698,6 +5752,13 @@ function applyArtistBanner(headEl, artistName){
   if (!banner) return;
   const setTint = tint => {
     banner.style.setProperty('--artist-tint', tint);
+    // The bio's edge rule reads the same colour. It is set on the header as
+    // well as the root because the root copy is handed back when the top bar
+    // stops sitting over the band - the note must not change colour on scroll.
+    if (headEl) {
+      headEl.style.setProperty('--artist-tint', tint);
+      headEl.style.setProperty('--artist-accent', accentTint(tint));
+    }
     // The top bar reads the same variable off the root - the banner's own copy
     // only reaches its own subtree - so publish it there before anything looks.
     document.documentElement.style.setProperty('--artist-tint', tint);
