@@ -4642,7 +4642,9 @@ function renderHome(){
     a => artistEditCount(a.name),
     HOME_ROW_LIMIT
   );
-  const comps = homeOrdered(albumsInSection("Comps"), it => albumEditCount(it.album), HOME_ROW_LIMIT);
+  // Comps are not ranked at all: a plain shuffle, so which comps lead changes
+  // every visit instead of the ones with the most tracks always sitting first.
+  const comps = shuffled(albumsInSection("Comps")).slice(0, HOME_ROW_LIMIT);
   const edits = homeOrdered(albumsInSection("Edits"), it => albumEditCount(it.album), HOME_ROW_LIMIT);
   // The New shelf is a straight chronological cut, not a draw: "new" is a
   // fact about the sheet, and shuffling it would make the row lie about what
