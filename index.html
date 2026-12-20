@@ -409,14 +409,12 @@
      .has-player is toggled by a MutationObserver on the player's style. */
   body:not(.has-player) .case-file{padding-bottom:var(--player-gap);}
   /* ---------- home ----------
-     The three playlist tiles, then four rows of cards.
+     Four rows of cards, then the marked-track shelf at the bottom.
      --home-card is the square art size and
      --home-row-gap the space between the shelves: sizeHomeRows() sets both
      from the measured page, keeping the covers small enough to read a shelf
      at a glance. --home-pad-top is the air between the top bar and the first
-     thing on the page; the tiles reuse it underneath themselves, so the space
-     they open with and the space they hand to the first shelf are the same
-     measurement rather than two numbers that have to be kept in step. */
+     thing on the page. */
   .home{
     --home-card:200px;
     --home-row-gap:42px;
@@ -545,38 +543,6 @@
   .home-row-artists .home-card-name,
   .home-row-artists .home-card-meta{text-align:center;}
   .home-row-empty{font-size:.78rem; color:var(--text-dim);}
-
-  /* ---------- the three marked-track tabs, at the top of Home ----------
-     Best Of, Special and Worst Of live in a drawer in the sidebar, which is the
-     least discoverable corner of the site. These are the same three
-     destinations, in the same order, with their sizes, and they lead the page
-     rather than closing it. No heading above them: they are the first thing on
-     screen, and a title over three tiles that already name themselves only
-     pushes the shelves down. The gap under them is --home-pad-top, the same
-     air they open with, so the tiles read as a band across the top of the page
-     rather than as a block with a shelf bolted underneath. */
-  .home-tiles-section{margin:0 0 var(--home-pad-top);}
-  /* auto-fit rather than three fixed columns: on a phone the tiles stack
-     instead of squeezing to a third of 390px. */
-  /* 200px rather than something smaller so a phone gets one tile per line: at
-     170 a 390px screen fits two, and the third then sits alone on a row of
-     its own, which reads as a mistake rather than as a layout. */
-  .home-tiles{display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px;}
-  .home-tile{
-    display:flex; align-items:center; gap:12px;
-    padding:15px 16px; border-radius:9px; text-align:left;
-    background:none; border:1px solid var(--border);
-    color:var(--text); font-family:inherit; cursor:pointer;
-    -webkit-tap-highlight-color:transparent;
-    transition:background .15s ease, border-color .15s ease;
-  }
-  .home-tile:hover{background:var(--bg-elevated); border-color:var(--border-light);}
-  .home-tile-mark{font-size:1.05rem; line-height:1; flex:none;}
-  .home-tile-text{display:flex; flex-direction:column; gap:3px; min-width:0;}
-  .home-tile-name{font-family:var(--display); font-size:.92rem; font-weight:700; line-height:1.2;}
-  .home-tile-count{font-size:.68rem; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim);}
-  .home-tile svg{margin-left:auto; width:15px; height:15px; flex:none; color:var(--text-dim);}
-  .home-tile:hover svg{color:var(--text);}
 
   /* ---------- artists tab ----------
      The Home shelf's artist cards, laid out as a grid that wraps rather than
@@ -4656,8 +4622,10 @@ function addedAgo(dateStr){
 
 // The New shelf's card. Same shell as an album card, but it stands for one
 // track: the cover is the album's, the caption is the song, and the meta line
-// says who it is by and when it landed.
-function homeSongCardHtml(rowKey, idx, track){
+// says who it is by and when it landed. `tag` replaces that second half with a
+// fixed word - the marked shelf prints the collection there, because a file
+// date says nothing about why the track is on that row.
+function homeSongCardHtml(rowKey, idx, track, tag){
   const coverUrl = (track.album.cover || "").trim();
   const coverHtml = /^https?:\/\//i.test(coverUrl)
     ? `<img src="${esc(coverUrl)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;home-card-fallback&quot;>NO COVER</div>'">`
@@ -4668,7 +4636,7 @@ function homeSongCardHtml(rowKey, idx, track){
     <button class="home-card" type="button" data-row="${rowKey}" data-idx="${idx}" title="${esc(name)}">
       <div class="home-card-art">${coverHtml}${playBadge("Play this track")}</div>
       <div class="home-card-name">${esc(name)}</div>
-      <div class="home-card-meta">${artistLinkHtml(by)} • ${esc(addedAgo(track.song.releaseDate))}</div>
+      <div class="home-card-meta">${artistLinkHtml(by)} • ${esc(tag || addedAgo(track.song.releaseDate))}</div>
     </button>`;
 }
 
@@ -4726,25 +4694,33 @@ function homeRowHtml(rowKey, title, cardsHtml, emptyText){
     </section>`;
 }
 
-// The three marked-track tabs as destinations rather than as a drawer. Their
-// sizes come from the same collectionEntries() the tabs themselves render, so
-// a count here can never disagree with the page it opens.
-function homeTilesHtml(){
-  return `<section class="home-tiles-section">
-    <div class="home-tiles">
-      ${COLLECTION_TABS.map(tab => {
-        const n = collectionEntries(tab.marker).length;
-        return `<button class="home-tile" type="button" data-tab="${tab.id}">
-          <span class="home-tile-mark" aria-hidden="true">${tab.emoji}</span>
-          <span class="home-tile-text">
-            <span class="home-tile-name">${esc(tab.label)}</span>
-            <span class="home-tile-count">${n} track${n === 1 ? "" : "s"}</span>
-          </span>
-          ${CHEVRON_RIGHT}
-        </button>`;
-      }).join("")}
-    </div>
-  </section>`;
+// The two marked collections as one shelf. There is no ranking inside either
+// list to preserve - each has its own alphabetical page - so every visit
+// shuffles both and then walks the slots flipping a weighted coin: Best Of
+// starts with the better odds and they even out towards the end, so a star
+// tends to lead the row without the sparkles ever being shut out. A coin per
+// slot rather than a biased sort keeps the two lists interleaved instead of
+// letting one pile up at the front.
+const BEST_SPECIAL_LEAD = 0.66;   // odds the first card is a Best Of track
+const BEST_SPECIAL_TAIL = 0.34;   // ...and the last
+function bestSpecialTracks(limit){
+  const queues = {
+    best: shuffled(collectionEntries('best')),
+    special: shuffled(collectionEntries('special'))
+  };
+  const out = [];
+  while (out.length < limit && (queues.best.length || queues.special.length)) {
+    const progress = out.length / Math.max(1, limit - 1);
+    const pBest = BEST_SPECIAL_LEAD + (BEST_SPECIAL_TAIL - BEST_SPECIAL_LEAD) * progress;
+    const first = Math.random() < pBest ? 'best' : 'special';
+    const second = first === 'best' ? 'special' : 'best';
+    const which = queues[first].length ? first : (queues[second].length ? second : null);
+    if (!which) break;
+    const entry = queues[which].splice(Math.floor(Math.random() * queues[which].length), 1)[0];
+    entry.kind = which;
+    out.push(entry);
+  }
+  return out;
 }
 
 // A shelf is a sampler, not the whole catalogue: ten cards is enough to see
@@ -4767,10 +4743,10 @@ function renderHome(){
   // landed when. An empty month drops the whole shelf rather than leaving a
   // title with nothing under it.
   const fresh = recentlyAddedTracks();
-  homeRows = { artists, comps, edits, new: fresh };
+  const marked = bestSpecialTracks(HOME_ROW_LIMIT);
+  homeRows = { artists, comps, edits, new: fresh, marked };
 
   el('content').innerHTML = `<div class="home" id="homeView">
-    ${homeTilesHtml()}
     ${homeRowHtml("artists", "Artists",
       artists.map((a, i) => artistCardHtml(a.name, artistReleasesText(a.name), "artists", i)).join(""),
       "No artists on the sheet yet.")}
@@ -4783,6 +4759,9 @@ function renderHome(){
     ${fresh.length ? homeRowHtml("new", "New",
       fresh.slice(0, HOME_ROW_LIMIT).map((t, i) => homeSongCardHtml("new", i, t)).join(""),
       "Nothing new this month.") : ""}
+    ${marked.length ? homeRowHtml("marked", "Best Of & Special",
+      marked.map((t, i) => homeSongCardHtml("marked", i, t, t.kind === "best" ? "Best Of" : "Special")).join(""),
+      "No marked tracks yet.") : ""}
   </div>`;
 
   const homeEl = el('homeView');
@@ -4793,10 +4772,11 @@ function renderHome(){
     const item = homeRows[card.dataset.row] && homeRows[card.dataset.row][parseInt(card.dataset.idx, 10)];
     if (!item) return;
     if (card.dataset.row === 'artists') card._playArtist = item.name;
-    // A New-shelf card stands for a single track out of an album, so it holds
-    // both halves: the songs array is what the player bar says is loaded, and
-    // the row index is what keeps the badge off its siblings on the shelf.
-    else if (card.dataset.row === 'new') card._playSong = { album: item.album, idx: item.idx };
+    // A track card (New, or the marked shelf) stands for a single song out of
+    // an album, so it holds both halves: the songs array is what the player
+    // bar says is loaded, and the row index is what keeps the badge off its
+    // siblings on the shelf.
+    else if (card.dataset.row === 'new' || card.dataset.row === 'marked') card._playSong = { album: item.album, idx: item.idx };
     else card._playAlbum = item.album;
   });
 
@@ -4806,8 +4786,7 @@ function renderHome(){
     if (item) applyArtistAvatar(avatarEl, item.name);
   });
 
-  // One delegated handler for all four shelves plus the Playlists tiles.
-  // Artist cards go through
+  // One delegated handler for all the shelves. Artist cards go through
   // goToArtist(), which is the single place that knows artist pages aren't
   // built yet - so these report the same thing the player bar's credit link
   // does, and start working the day that page exists.
@@ -4817,10 +4796,6 @@ function renderHome(){
   // while Home is on screen, and this way the click either opens the album as
   // it is now or says it's gone, instead of rendering a stale snapshot.
   homeEl.addEventListener('click', (e) => {
-    // A tile is a destination, not a card: pressing one is the same thing as
-    // picking that row in the sidebar, down to the hash it leaves behind.
-    const tile = e.target.closest('.home-tile');
-    if (tile) { showTab(tile.dataset.tab); return; }
     // An artist name in a caption is its own link. The page-wide [data-artist]
     // handler lives on document, so it runs after this one - without this the
     // card underneath would open its album on the same click.
@@ -4838,9 +4813,9 @@ function renderHome(){
       return;
     }
     if (card.dataset.row === 'artists') { goToArtist(item.name); return; }
-    // A New-shelf card has no page behind it, so the card itself is the play
+    // A track card has no page behind it, so the card itself is the play
     // button - same as pressing the badge, minus the toggle.
-    if (card.dataset.row === 'new') { playHomeTrack(item); return; }
+    if (card.dataset.row === 'new' || card.dataset.row === 'marked') { playHomeTrack(item); return; }
     const match = findAlbumByNames(item.artistName, item.album.name, item.album.section);
     if (!match) { showToast("That album isn't on the sheet anymore."); return; }
     selectAlbum(match.artistName, match.album);
@@ -5305,9 +5280,10 @@ function sizeHomeRows(){
   const reserve = parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue('--player-h')
   ) || 0;
-  // The tiles sit above the shelves, so they are already inside artTop and
-  // there is nothing to reserve for them at the bottom: cut is simply where
-  // the page stops, once the bar has taken its share.
+  // The first shelf is the first thing on the page now that the tiles are
+  // gone, so artTop is simply where the content starts and there is nothing to
+  // reserve above it: cut is where the page stops, once the bar has taken its
+  // share.
   const cut = mainEl.getBoundingClientRect().bottom - reserve - homeTop;
 
   // Every shelf above the last one grows by exactly as much as the covers do
@@ -5335,11 +5311,12 @@ function sizeHomeRows(){
   const byWidth = (scroller.clientWidth + cardGap) / across - cardGap;
 
   // Filling the window exactly was the whole job when Home was three shelves.
-  // With the stats line, the New shelf and the tiles on it, most windows run
-  // out of height before the covers run out of room - and a solve that keeps
-  // shrinking to chase a fit it can never reach would just print tiny cards on
-  // a page that scrolls anyway. So when the ideal size falls under the floor,
-  // the fill is abandoned and the covers take their plain width-based size.
+  // With the New shelf and the marked shelf under the originals, most windows
+  // run out of height before the covers run out of room - and a solve that
+  // keeps shrinking to chase a fit it can never reach would just print tiny
+  // cards on a page that scrolls anyway. So when the ideal size falls under the
+  // floor, the fill is abandoned and the covers take their plain width-based
+  // size.
   const fits = ideal >= HOME_CARD_MIN;
   const size = Math.round(fits
     ? Math.max(HOME_CARD_MIN, Math.min(HOME_CARD_MAX, byWidth, ideal))
@@ -7115,7 +7092,7 @@ function playHomeTrack(track){
 
 function playFromHomeCard(rowKey, item){
   if (rowKey === 'artists') { playRandomArtistTrack(item.name); return; }
-  if (rowKey === 'new') { playHomeTrack(item); return; }
+  if (rowKey === 'new' || rowKey === 'marked') { playHomeTrack(item); return; }
   // Re-resolved against DATA, exactly like the card's own click, so a
   // background refresh that moved or deleted the album can't be played from a
   // stale snapshot.
