@@ -4719,9 +4719,9 @@ function renderHome(){
       return;
     }
     if (card.dataset.row === 'artists') { goToArtist(item.name); return; }
-    // A track card has no page behind it, so the card itself is the play
-    // button - same as pressing the badge, minus the toggle.
-    if (card.dataset.row === 'new' || card.dataset.row === 'marked') { playHomeTrack(item); return; }
+    // A track card (New, and the marked shelf) is not a play button: it opens
+    // the album its song lives on, the same as an album card. Only the badge
+    // starts the track on its own, which is the path above.
     const match = findAlbumByNames(item.artistName, item.album.name, item.album.section);
     if (!match) { showToast("That album isn't on the sheet anymore."); return; }
     selectAlbum(match.artistName, match.album);
