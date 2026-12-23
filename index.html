@@ -281,6 +281,30 @@
      page behind the bar, not the band below it, which reads as a thin dark
      seam right where the two colours meet. */
   .search-bar-wrap.artist-tinted{border-bottom-color:rgb(var(--artist-tint, 120 120 120) / .45);}
+  /* Everything sitting on the tinted band wears the artist's colour too - the
+     search box and the trail were the only things left in the neutral theme
+     greys, which made them read as stickers dropped on the band.
+     The text and edges use --artist-ink: the same hue as the accent lifted
+     almost to the top of the range, because the accent itself is a mid-tone
+     and only reached ~3:1 against the dark wash - visible, but muddy. The box
+     itself goes darker than the band (black at 32% over the tint) so the ink
+     has something to read against, instead of a lighter tint that washed the
+     text out. Only while the bar is tinted: everywhere else these rules
+     don't exist. */
+  .search-bar-wrap.artist-tinted .search-bar{
+    background-color:rgba(0, 0, 0, .32);
+    border-color:rgb(var(--artist-ink, 225 225 235) / .5);
+  }
+  .search-bar-wrap.artist-tinted .search-bar > svg{color:rgb(var(--artist-ink, 225 225 235) / .82);}
+  .search-bar-wrap.artist-tinted .search-input::placeholder{color:rgb(var(--artist-ink, 225 225 235) / .78);}
+  .search-bar-wrap.artist-tinted .search-clear{color:rgb(var(--artist-ink, 225 225 235) / .82);}
+  /* Focus still wins over the tint - the white edge is the site's own cue. */
+  .search-bar-wrap.artist-tinted .search-bar:focus-within{border-color:var(--stamp-fixed);}
+  .search-bar-wrap.artist-tinted .search-bar:focus-within > svg{color:var(--stamp-fixed);}
+  .search-bar-wrap.artist-tinted .crumbs{color:rgb(var(--artist-ink, 225 225 235) / .78);}
+  .search-bar-wrap.artist-tinted .crumb-link:hover{color:rgb(var(--artist-ink, 225 225 235));}
+  .search-bar-wrap.artist-tinted .crumb-current{color:rgb(var(--artist-ink, 225 225 235));}
+  .search-bar-wrap.artist-tinted .crumb-sep{color:rgb(var(--artist-ink, 225 225 235) / .5);}
   /* Where you are, on the left of the bar - the same idea as an address bar.
      Absolutely positioned so the search keeps sitting dead centre of the
      column: the trail only ever occupies the space that was already empty
@@ -313,7 +337,7 @@
   .crumb-link:hover{color:var(--text);}
   /* The page you're on: brighter than the links, and never a target. */
   .crumb-current{
-    flex:1 1 auto; color:var(--text); font-weight:600;
+    flex:1 1 auto; color:var(--text); font-weight:600; transition:color .3s ease;
   }
   .crumb-text{min-width:0; overflow:hidden; text-overflow:ellipsis;}
   /* Fixed grey, not --stamp-dim: the separator is punctuation between the
@@ -326,7 +350,7 @@
     position:relative;
     display:flex; align-items:center; gap:10px; width:100%; max-width:440px;
     background:var(--bg-elevated); border:1px solid var(--border-light); border-radius:5px;
-    padding:9px 12px; transition:border-color .15s ease;
+    padding:9px 12px; transition:background-color .3s ease, border-color .15s ease;
   }
   .search-bar:focus-within{border-color:var(--stamp-fixed);}
   .search-bar > svg{width:15px; height:15px; color:var(--text-dim); flex-shrink:0;}
@@ -5412,6 +5436,16 @@ function accentTint(tint){
   return hslToRgb(h, Math.min(0.52, Math.max(0.26, s)), Math.min(0.72, l + 0.33)).join(" ");
 }
 
+// The top bar's text and edges sit on the dark wash, where the accent is still
+// too dim to read comfortably (~3:1). Same hue, lifted almost to the top of the
+// range: unmistakably the artist's colour, but with proper contrast.
+function inkTint(accent){
+  const parts = String(accent).trim().split(/\s+/).map(Number);
+  if (parts.length !== 3 || parts.some(n => !isFinite(n))) return "225 225 235";
+  const [h, s] = rgbToHsl(parts[0], parts[1], parts[2]);
+  return hslToRgb(h, Math.min(0.5, Math.max(0.24, s)), 0.82).join(" ");
+}
+
 // Averages a picture the browser is allowed to read. Resolves null when the
 // host doesn't send CORS headers (the image loads, but drawing it taints the
 // canvas) or when it fails outright.
@@ -5459,13 +5493,18 @@ function applyArtistBanner(headEl, artistName){
     // The bio's edge rule reads the same colour. It is set on the header as
     // well as the root because the root copy is handed back when the top bar
     // stops sitting over the band - the note must not change colour on scroll.
+    const accent = accentTint(tint);
     if (headEl) {
       headEl.style.setProperty('--artist-tint', tint);
-      headEl.style.setProperty('--artist-accent', accentTint(tint));
+      headEl.style.setProperty('--artist-accent', accent);
     }
-    // The top bar reads the same variable off the root - the banner's own copy
-    // only reaches its own subtree - so publish it there before anything looks.
+    // The top bar reads the same variables off the root - the banner's own
+    // copies only reach its own subtree - so publish both there before
+    // anything looks. The accent is what the search box edge and the crumbs
+    // are painted in while the bar is tinted.
     document.documentElement.style.setProperty('--artist-tint', tint);
+    document.documentElement.style.setProperty('--artist-accent', accent);
+    document.documentElement.style.setProperty('--artist-ink', inkTint(accent));
     banner.classList.add('is-on');
     syncTopBarTint();
   };
@@ -5492,6 +5531,8 @@ function syncTopBarTint(){
   if (!band || !band.classList.contains('is-on')) {
     wrap.classList.remove('artist-tinted');
     document.documentElement.style.removeProperty('--artist-tint');
+    document.documentElement.style.removeProperty('--artist-accent');
+    document.documentElement.style.removeProperty('--artist-ink');
     return;
   }
   // The band's bottom edge is the last of it, fade and all: while any of that
