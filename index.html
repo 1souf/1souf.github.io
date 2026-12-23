@@ -2180,7 +2180,7 @@
            while a run is going: a row that stayed white until something else
            was played read as a mode, and this is meant to read as a button. -->
       <button class="nav-item" id="playRandomBtn" type="button"
-              title="Play a random track from the whole archive — and another one when it ends">
+              title="Play a random song from the whole archive — and another one when it ends">
         <svg viewBox="-2.5 0 25 25" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M98.343,6929.77732 L96.929,6931.33865 L100.171,6934.69955 L99,6934.69955 C95.686,6934.69955 93,6932.05533 93,6928.79287 C93,6924.44359 89.418,6920.91731 85,6920.91731 L84,6920.91731 L84,6922.8862 L85,6922.8862 C88.314,6922.8862 91,6925.53042 91,6928.79287 C91,6933.14215 94.582,6936.66844 99,6936.66844 L100.171,6936.66844 L96.929,6939.69167 L98.343,6941 C102.955,6936.40854 101.764,6937.5948 104,6935.367 C102.185,6933.56743 103.327,6934.69659 98.343,6929.77732 M93.285,6923.11754 C93.684,6923.69738 94.015,6924.40815 94.282,6925.06675 C96.188,6922.6775 98.852,6922.8862 100.171,6922.8862 L96.929,6925.90943 L98.343,6927.21776 C103.325,6922.26304 102.181,6923.40205 104,6921.58476 C101.773,6919.3796 103.009,6920.59933 98.343,6916 L96.929,6917.55838 L100.171,6920.91731 C98.759,6920.91731 95.687,6920.70171 93.285,6923.11754 M84,6934.69955 L84,6936.66844 C85.139,6936.66844 87.949,6936.91652 90.719,6934.12463 C90.321,6933.54578 89.983,6933.00925 89.716,6932.35164 C87.649,6934.94172 85.019,6934.69955 84,6934.69955" transform="translate(-84,-6916)"></path></svg>
         <span class="nav-label">Play Random</span>
       </button>
@@ -2198,15 +2198,15 @@
       <!-- The three marked-track tabs. A song lands in one of them purely by
            the emoji in front of its Name cell on the sheet - the same ⭐ / ✨
            the album sort ignores - so there's nothing else to keep in sync. -->
-      <button class="nav-item" type="button" data-tab="best" title="Every track marked with a star">
+      <button class="nav-item" type="button" data-tab="best" title="Every song marked with a star">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
         <span class="nav-label">Best Of</span>
       </button>
-      <button class="nav-item" type="button" data-tab="special" title="Every track marked with a sparkle">
+      <button class="nav-item" type="button" data-tab="special" title="Every song marked with a sparkle">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(0.08) translate(-128 -128)"><path d="M199.77344,125.2334,149.3457,106.6543,130.7666,56.22656a19.9996,19.9996,0,0,0-37.5332,0L74.6543,106.6543,24.22656,125.2334a19.9996,19.9996,0,0,0,0,37.5332L74.6543,181.3457l18.5791,50.42774a19.9996,19.9996,0,0,0,37.5332,0l18.5791-50.42774,50.42774-18.5791a19.9996,19.9996,0,0,0,0-37.5332Zm-60.45606,34.22949a19.97179,19.97179,0,0,0-11.85449,11.85449l.001-.001L112,213.28906,96.53711,171.31738a19.96863,19.96863,0,0,0-11.85352-11.85351L42.71094,144l41.97168-15.46289a19.96863,19.96863,0,0,0,11.85351-11.85352L112,74.71094l15.46289,41.97168a19.96863,19.96863,0,0,0,11.85352,11.85351L181.28906,144ZM140,40a12.0006,12.0006,0,0,1,12-12h12V16a12,12,0,0,1,24,0V28h12a12,12,0,0,1,0,24H188V64a12,12,0,0,1-24,0V52H152A12.0006,12.0006,0,0,1,140,40ZM252,88a12.0006,12.0006,0,0,1-12,12h-4v4a12,12,0,0,1-24,0v-4h-4a12,12,0,0,1,0-24h4V72a12,12,0,0,1,24,0v4h4A12.0006,12.0006,0,0,1,252,88Z"></path></g></svg>
         <span class="nav-label">Special</span>
       </button>
-      <button class="nav-item" type="button" data-tab="worst" title="Every track marked with a bin">
+      <button class="nav-item" type="button" data-tab="worst" title="Every song marked with a bin">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M4 6H20M16 6L15.7294 5.18807C15.4671 4.40125 15.3359 4.00784 15.0927 3.71698C14.8779 3.46013 14.6021 3.26132 14.2905 3.13878C13.9376 3 13.523 3 12.6936 3H11.3064C10.477 3 10.0624 3 9.70951 3.13878C9.39792 3.26132 9.12208 3.46013 8.90729 3.71698C8.66405 4.00784 8.53292 4.40125 8.27064 5.18807L8 6M18 6V16.2C18 17.8802 18 18.7202 17.673 19.362C17.3854 19.9265 16.9265 20.3854 16.362 20.673C15.7202 21 14.8802 21 13.2 21H10.8C9.11984 21 8.27976 21 7.63803 20.673C7.07354 20.3854 6.6146 19.9265 6.32698 19.362C6 18.7202 6 17.8802 6 16.2V6M14 10V17M10 10V17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         <span class="nav-label">Worst Of</span>
       </button>
@@ -2283,18 +2283,18 @@
       </div>
     </div>
     <div class="player-links">
-      <a href="#" id="playerDownload" class="link-icon" target="_blank" rel="noopener" title="Download track" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></a>
+      <a href="#" id="playerDownload" class="link-icon" target="_blank" rel="noopener" title="Download song" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></a>
     </div>
   </div>
   <div class="player-center">
     <div class="ctrl-row">
       <button class="ctrl-btn" id="shuffleBtn" title="Shuffle"><svg viewBox="-2.5 0 25 25"><path fill="currentColor" fill-rule="evenodd" d="M98.343,6929.77732 L96.929,6931.33865 L100.171,6934.69955 L99,6934.69955 C95.686,6934.69955 93,6932.05533 93,6928.79287 C93,6924.44359 89.418,6920.91731 85,6920.91731 L84,6920.91731 L84,6922.8862 L85,6922.8862 C88.314,6922.8862 91,6925.53042 91,6928.79287 C91,6933.14215 94.582,6936.66844 99,6936.66844 L100.171,6936.66844 L96.929,6939.69167 L98.343,6941 C102.955,6936.40854 101.764,6937.5948 104,6935.367 C102.185,6933.56743 103.327,6934.69659 98.343,6929.77732 M93.285,6923.11754 C93.684,6923.69738 94.015,6924.40815 94.282,6925.06675 C96.188,6922.6775 98.852,6922.8862 100.171,6922.8862 L96.929,6925.90943 L98.343,6927.21776 C103.325,6922.26304 102.181,6923.40205 104,6921.58476 C101.773,6919.3796 103.009,6920.59933 98.343,6916 L96.929,6917.55838 L100.171,6920.91731 C98.759,6920.91731 95.687,6920.70171 93.285,6923.11754 M84,6934.69955 L84,6936.66844 C85.139,6936.66844 87.949,6936.91652 90.719,6934.12463 C90.321,6933.54578 89.983,6933.00925 89.716,6932.35164 C87.649,6934.94172 85.019,6934.69955 84,6934.69955" transform="translate(-84,-6916)"></path></svg></button>
       <div class="ctrl-row-core">
-        <button class="ctrl-btn skip" id="prevBtn" title="Previous track"><svg viewBox="0 0 24 24" fill="none"><path d="M8.09015 14.6474C6.30328 13.4935 6.30328 10.5065 8.09015 9.35258L18.8792 2.38548C20.6158 1.26402 22.75 2.72368 22.75 5.0329V18.9671C22.75 21.2763 20.6158 22.736 18.8792 21.6145L8.09015 14.6474Z" fill="currentColor"></path><path d="M2 5C2 4.58579 2.33579 4.25 2.75 4.25C3.16421 4.25 3.5 4.58579 3.5 5V19C3.5 19.4142 3.16421 19.75 2.75 19.75C2.33579 19.75 2 19.4142 2 19V5Z" fill="currentColor"></path></svg></button>
+        <button class="ctrl-btn skip" id="prevBtn" title="Previous song"><svg viewBox="0 0 24 24" fill="none"><path d="M8.09015 14.6474C6.30328 13.4935 6.30328 10.5065 8.09015 9.35258L18.8792 2.38548C20.6158 1.26402 22.75 2.72368 22.75 5.0329V18.9671C22.75 21.2763 20.6158 22.736 18.8792 21.6145L8.09015 14.6474Z" fill="currentColor"></path><path d="M2 5C2 4.58579 2.33579 4.25 2.75 4.25C3.16421 4.25 3.5 4.58579 3.5 5V19C3.5 19.4142 3.16421 19.75 2.75 19.75C2.33579 19.75 2 19.4142 2 19V5Z" fill="currentColor"></path></svg></button>
         <button class="ctrl-btn play" id="playPauseBtn" title="Play / pause"><svg viewBox="0 0 24 24" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12ZM15.5963 10.3318C16.8872 11.0694 16.8872 12.9307 15.5963 13.6683L11.154 16.2068C9.9715 16.8825 8.5002 16.0287 8.5002 14.6667L8.5002 9.33339C8.5002 7.97146 9.9715 7.11762 11.154 7.79333L15.5963 10.3318Z" fill="currentColor"></path></svg></button>
-        <button class="ctrl-btn skip" id="nextBtn" title="Next track"><svg viewBox="0 0 24 24" fill="none"><path d="M16.6598 14.6474C18.4467 13.4935 18.4467 10.5065 16.6598 9.35258L5.87083 2.38548C4.13419 1.26402 2 2.72368 2 5.0329V18.9671C2 21.2763 4.13419 22.736 5.87083 21.6145L16.6598 14.6474Z" fill="currentColor"></path><path d="M22.75 5C22.75 4.58579 22.4142 4.25 22 4.25C21.5858 4.25 21.25 4.58579 21.25 5V19C21.25 19.4142 21.5858 19.75 22 19.75C22.4142 19.75 22.75 19.4142 22.75 19V5Z" fill="currentColor"></path></svg></button>
+        <button class="ctrl-btn skip" id="nextBtn" title="Next song"><svg viewBox="0 0 24 24" fill="none"><path d="M16.6598 14.6474C18.4467 13.4935 18.4467 10.5065 16.6598 9.35258L5.87083 2.38548C4.13419 1.26402 2 2.72368 2 5.0329V18.9671C2 21.2763 4.13419 22.736 5.87083 21.6145L16.6598 14.6474Z" fill="currentColor"></path><path d="M22.75 5C22.75 4.58579 22.4142 4.25 22 4.25C21.5858 4.25 21.25 4.58579 21.25 5V19C21.25 19.4142 21.5858 19.75 22 19.75C22.4142 19.75 22.75 19.4142 22.75 19V5Z" fill="currentColor"></path></svg></button>
       </div>
-      <button class="ctrl-btn" id="repeatBtn" title="Repeat track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg></button>
+      <button class="ctrl-btn" id="repeatBtn" title="Repeat song"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg></button>
     </div>
     <div class="progress-row">
       <span id="curTime">0:00</span>
@@ -4237,7 +4237,7 @@ function renderCollection(tabId){
   el('content').innerHTML = `<div class="collection-page" id="collectionView" data-tab="${tab.id}">
     <div class="collection-head">
       <h1 class="collection-title">${esc(tab.label)}</h1>
-      <span class="collection-count">${entries.length} track${entries.length === 1 ? "" : "s"}</span>
+      <span class="collection-count">${entries.length} Song${entries.length === 1 ? "" : "s"}</span>
     </div>
     ${entries.length ? `
     <table class="manifest collection-manifest">
@@ -4254,7 +4254,7 @@ function renderCollection(tabId){
   // album page's row helpers (which rewrite that cell) are told to stand down
   // - see the .num-cell guards on setRowPlayingVisual()/resetRowVisual().
   const startEntry = (entry, tr, pauseIfPlaying) => {
-    if (!entry.song.playLink) { showToast("No source file linked for this track yet."); return; }
+    if (!entry.song.playLink) { showToast("No source file linked for this song yet."); return; }
     const isCurrent = currentAlbumSongs === entry.album.songs && currentSongIndex === entry.idx;
     if (pauseIfPlaying && isCurrent && !audioEl.paused) { audioEl.pause(); return; }
     const wasPlaying = isCurrent && !audioEl.paused;
@@ -4511,7 +4511,7 @@ function homeAlbumCardHtml(rowKey, idx, artistName, album){
     <button class="home-card" type="button" data-row="${rowKey}" data-idx="${idx}" title="${esc(album.name)}">
       <div class="home-card-art">${coverHtml}${playBadge("Play this album")}</div>
       <div class="home-card-name">${esc(album.name)}</div>
-      <div class="home-card-meta">${artistLinkHtml(artistName)} • ${n} track${n === 1 ? "" : "s"}</div>
+      <div class="home-card-meta">${artistLinkHtml(artistName)} • ${n} Song${n === 1 ? "" : "s"}</div>
     </button>`;
 }
 
@@ -4523,7 +4523,7 @@ function addedAgo(dateStr){
   const days = Math.floor((Date.now() - then) / 86400000);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
-  return `${days} days ago`;
+  return `${days} Days ago`;
 }
 
 // The New shelf's card. Same shell as an album card, but it stands for one
@@ -4540,7 +4540,7 @@ function homeSongCardHtml(rowKey, idx, track, tag){
   const by = songArtistName(track.song, track.artistName);
   return `
     <button class="home-card" type="button" data-row="${rowKey}" data-idx="${idx}" title="${esc(name)}">
-      <div class="home-card-art">${coverHtml}${playBadge("Play this track")}</div>
+      <div class="home-card-art">${coverHtml}${playBadge("Play this song")}</div>
       <div class="home-card-name">${esc(name)}</div>
       <div class="home-card-meta">${artistLinkHtml(by)} • ${esc(tag || addedAgo(track.song.releaseDate))}</div>
     </button>`;
@@ -4572,7 +4572,7 @@ function artistCardHtml(artistName, metaText, rowKey, idx){
   // document.
   return `
     <button class="home-card" type="button"${rowKey ? ` data-row="${rowKey}"` : ""} data-idx="${idx}" title="${esc(artistName)}">
-      <div class="home-card-art home-artist-art"><div class="home-card-avatar"></div>${playBadge("Play a random track")}</div>
+      <div class="home-card-art home-artist-art"><div class="home-card-avatar"></div>${playBadge("Play a random song")}</div>
       <div class="home-card-name">${esc(artistName)}</div>
       <div class="home-card-meta">${esc(metaText)}</div>
     </button>`;
@@ -4580,7 +4580,7 @@ function artistCardHtml(artistName, metaText, rowKey, idx){
 
 function artistReleasesText(artistName){
   const n = artistAlbumCount(artistName);
-  return `${n} release${n === 1 ? "" : "s"}`;
+  return `${n} Release${n === 1 ? "" : "s"}`;
 }
 
 function homeRowHtml(rowKey, title, cardsHtml, emptyText){
@@ -4669,7 +4669,7 @@ function renderHome(){
       "Nothing new this month.") : ""}
     ${marked.length ? homeRowHtml("marked", "Best Of & Special",
       marked.map((t, i) => homeSongCardHtml("marked", i, t, t.kind === "best" ? "Best Of" : "Special")).join(""),
-      "No marked tracks yet.") : ""}
+      "No marked songs yet.") : ""}
   </div>`;
 
   const homeEl = el('homeView');
@@ -4751,7 +4751,7 @@ function renderArtists(){
     <div class="artists-grid">
       ${list.map((a, i) => artistCardHtml(
         a.name,
-        `${a.releases} release${a.releases === 1 ? "" : "s"} • ${a.edits} edit${a.edits === 1 ? "" : "s"}`,
+        `${a.releases} Release${a.releases === 1 ? "" : "s"} • ${a.edits} Edit${a.edits === 1 ? "" : "s"}`,
         null,
         i
       )).join("")}
@@ -4811,7 +4811,7 @@ function artistPageCardHtml(idx, album, ownerArtist){
     <button class="home-card" type="button" data-idx="${idx}" title="${esc(album.name)}">
       <div class="home-card-art">${coverHtml}${playBadge("Play this album")}</div>
       <div class="home-card-name">${esc(album.name)}</div>
-      <div class="home-card-meta">${ownerHtml}${n} track${n === 1 ? "" : "s"}</div>
+      <div class="home-card-meta">${ownerHtml}${n} Song${n === 1 ? "" : "s"}</div>
     </button>`;
 }
 
@@ -6024,11 +6024,11 @@ function renderCaseFile(artistName, album){
           const mCoverHtml = mHasCover
             ? `<img src="${esc(mCoverUrl)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;more-album-cover-fallback&quot;>NO COVER</div>'">`
             : `<div class="more-album-cover-fallback">NO COVER</div>`;
-          // "34 tracks • Comps" / "8 tracks • Edits": the divider the album
+          // "34 songs • Comps" / "8 songs • Edits": the divider the album
           // sits under on the sheet tells you a comp/edit apart from a regular
-          // album, so it rides along with the track count.
+          // album, so it rides along with the song count.
           const mSection = (a.section || "").trim();
-          const mCount = `${a.songs.length} track${a.songs.length === 1 ? "" : "s"}`;
+          const mCount = `${a.songs.length} Song${a.songs.length === 1 ? "" : "s"}`;
           const mCountText = mSection ? `${mCount} • ${mSection}` : mCount;
           return `
             <button type="button" class="more-album-card" data-idx="${i}" title="${esc(a.name)}">
@@ -6069,10 +6069,10 @@ function renderCaseFile(artistName, album){
   const fileMetaHtml = isComp
     ? `${artistMetaHtml}
        ${releaseDateHtml}
-       <span>TRACKS: <b>${album.songs.length}</b></span>
+       <span>SONGS: <b>${album.songs.length}</b></span>
        <span>RUNTIME: <b id="runtimeVal">${formatRuntime(totalSeconds)}</b></span>`
     : `${artistMetaHtml}
-       <span>TRACKS: <b>${album.songs.length}</b></span>
+       <span>SONGS: <b>${album.songs.length}</b></span>
        <span>RUNTIME: <b id="runtimeVal">${formatRuntime(totalSeconds)}</b></span>
        ${releaseDateHtml}`;
 
@@ -6663,7 +6663,7 @@ function playSongAt(idx, rowEl, songs, artistName, albumCoverUrl, album, fromQue
   if (albumCoverUrl === undefined) albumCoverUrl = currentAlbumCover;
 
   const song = songs[idx];
-  if (!song || !song.playLink) { showToast("No source file linked for this track yet."); return; }
+  if (!song || !song.playLink) { showToast("No source file linked for this song yet."); return; }
   if (isDemoMode && song.playLink === "#") { showToast("This is demo data — connect your sheet to enable real playback."); return; }
 
   // If the track that's starting is one sitting in the queue, it's
@@ -7327,7 +7327,7 @@ function pickWeightedTrack(tracks, weights){
 
 function playRandomSong(){
   const pool = allPlayableTracks();
-  if (!pool.length) { showToast("No playable tracks on the sheet yet."); return false; }
+  if (!pool.length) { showToast("No playable songs on the sheet yet."); return false; }
   // Never the track that is already running — a "random" pick that repeats
   // itself reads as a bug. Everything else is fair game, including whichever
   // track played before this one.
@@ -7822,7 +7822,7 @@ el('closeBtn').addEventListener('click', () => {
 audioEl.addEventListener('error', () => {
   if (suppressNextAudioError) { suppressNextAudioError = false; return; }
   if (audioEl.src) {
-    showToast("Couldn't load this track's audio — the source link may be broken.");
+    showToast("Couldn't load this song's audio — the source link may be broken.");
     // Ground-truth offline signal: a real playback attempt just failed, so
     // flip the pill to offline right away instead of waiting for the next
     // scheduled probe. (Still subject to the same caveats as the probe —
@@ -8152,7 +8152,7 @@ function closeSearchResults(){
 // screen, its row is highlighted like normal; otherwise there's simply no
 // row to highlight since we're staying put.
 function playSearchResult(song, album, artistName){
-  if (!song.playLink) { showToast("No source file linked for this track yet."); return; }
+  if (!song.playLink) { showToast("No source file linked for this song yet."); return; }
   const idx = album.songs.indexOf(song);
   const rowEl = (displayedAlbumSongs === album.songs)
     ? (el('content').querySelectorAll('tbody tr')[idx] || null)
@@ -9192,7 +9192,7 @@ function renderSongInfo(){
   body.innerHTML = `
     ${section("Description", description)}
     ${section("Credits", credits)}
-    ${description || credits ? "" : `<p class="song-info-empty">Nothing written for this track yet.</p>`}`;
+    ${description || credits ? "" : `<p class="song-info-empty">Nothing written for this song yet.</p>`}`;
 }
 
 function openSongInfoModal(){
