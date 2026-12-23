@@ -532,9 +532,10 @@
   }
   /* The artist name inside a caption is a link. The underline is the only
      thing that says so - the rest of the line is static text that still opens
-     the card - so it has to appear on hover and nothing else. */
+     the card - so it has to appear on hover and nothing else. No colour
+     change: brightening it to full white made the whole caption jump. */
   .home-card-artist{cursor:pointer;}
-  .home-card-artist:hover{color:var(--text); text-decoration:underline; text-underline-offset:2px;}
+  .home-card-artist:hover{text-decoration:underline; text-underline-offset:2px;}
   /* A round picture reads as a portrait, so its caption sits under the middle
      of it rather than hanging off the left edge like an album's does. The
      Artists tab squares its portraits off, so there the caption goes back to
