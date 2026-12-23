@@ -576,7 +576,14 @@
      as a wrapping grid rather than a shelf. */
   .releases-page{padding:20px 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
   body:not(.has-player) .releases-page{padding-bottom:var(--player-gap);}
-  .releases-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:26px 18px;}
+  /* Eight across at full width, stepping down as the window narrows so the
+     covers never shrink past a readable size. The drawer layout below drops
+     to its own auto-fill rule instead. */
+  .releases-grid{display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:26px 18px;}
+  @media (max-width:1500px){ .releases-grid{grid-template-columns:repeat(7, minmax(0, 1fr));} }
+  @media (max-width:1280px){ .releases-grid{grid-template-columns:repeat(6, minmax(0, 1fr));} }
+  @media (max-width:1080px){ .releases-grid{grid-template-columns:repeat(5, minmax(0, 1fr));} }
+  @media (max-width:900px){ .releases-grid{grid-template-columns:repeat(4, minmax(0, 1fr));} }
   .releases-grid .home-card{width:auto;}
   .releases-grid .home-card-art{width:100%; height:auto; aspect-ratio:1 / 1;}
   .releases-empty{font-size:.78rem; color:var(--text-dim);}
