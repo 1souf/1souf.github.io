@@ -155,9 +155,8 @@
 
   /* "More" is a drawer, not a tab: no data-tab, so the nav's click handler
      ignores it and setActiveTab never marks it. It only opens and closes the
-     rows nested under it (empty for now). Its ⋯ shares the existing
-     .nav-glyph box further down, which is what keeps this label on the same
-     x as every other one. */
+     rows nested under it. Its ⋯ shares the existing .nav-glyph box further
+     down, which is what keeps this label on the same x as every other one. */
   /* Two classes deep because `.nav-item svg` pins every glyph in a row at 20px,
      and this one has to stay small enough to read as a caret rather than a
      third tab glyph. The path itself points right, so the resting state is a
@@ -567,6 +566,19 @@
   /* Square portraits here rather than the shelf's circles - same 7px corner as
      every album cover, so the tab reads as a wall of covers. */
   .artists-grid .home-artist-art{border-radius:7px;}
+
+  /* ---------- all releases ----------
+     The whole catalogue on one page: every album, comp and edit as a single
+     wall of covers, ordered by artist A to Z and then by album name A to Z.
+     No headings between artists - the artist is on each card's caption, the
+     same as the Home shelves. Same cards as Home at the same size, laid out
+     as a wrapping grid rather than a shelf. */
+  .releases-page{padding:20px 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+  body:not(.has-player) .releases-page{padding-bottom:var(--player-gap);}
+  .releases-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:26px 18px;}
+  .releases-grid .home-card{width:auto;}
+  .releases-grid .home-card-art{width:100%; height:auto; aspect-ratio:1 / 1;}
+  .releases-empty{font-size:.78rem; color:var(--text-dim);}
 
   /* ---------- one artist's page ----------
      Same paper-and-stamp furniture as an album page: a portrait where the
@@ -1834,6 +1846,9 @@
     .home-row-scroller{gap:14px;}
     .artists-page{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
     body:not(.has-player) .artists-page{padding-bottom:var(--player-gap);}
+    .releases-page{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+    body:not(.has-player) .releases-page{padding-bottom:var(--player-gap);}
+    .releases-grid{grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:24px 14px;}
     /* The drawer layout gets the full window width back, so the column count
        is free again - but still capped at six. */
     .artists-grid{grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:24px 14px;}
@@ -2122,9 +2137,7 @@
       </button>
       <!-- A drawer rather than a tab: it carries no data-tab, so the nav's
            click handler skips it and setActiveTab never marks it active.
-           The dots are the same glyph as a row's ⋯ menu button. Empty for
-           now - the marked tabs it used to hold are gone, and it stays as
-           the slot for whatever gets added next. -->
+           The dots are the same glyph as a row's ⋯ menu button. -->
       <button class="nav-item nav-group-toggle" id="moreToggle" type="button"
               aria-expanded="true" aria-controls="moreGroup"
               title="More">
@@ -2132,7 +2145,13 @@
         <span class="nav-label">More</span>
         <svg class="nav-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 18 15 12 9 6"></polyline></svg>
       </button>
-      <div class="nav-group" id="moreGroup"></div>
+      <div class="nav-group" id="moreGroup">
+      <!-- Every album, comp and edit on the sheet, grouped by artist A to Z. -->
+      <button class="nav-item" type="button" data-tab="releases" title="Every album, comp and edit — A to Z by artist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+        <span class="nav-label">All Releases</span>
+      </button>
+      </div>
     </nav>
     <!-- Foot of the panel, in the same row style as the tabs above. -->
     <div class="sidebar-tools">
@@ -3627,21 +3646,26 @@ function decodeHashPart(s){
   return decodeURIComponent(s.replace(/-/g, '%20'));
 }
 
-// The one hash segment that names a tab rather than a page. Kept lowercase
-// and compared case-insensitively so "#Artists" works too.
+// The hash segments that name a tab rather than a page. Kept lowercase and
+// compared case-insensitively so "#Artists" works too. The dash in
+// "all-releases" is decoded to a space on the way in, hence the transform
+// when matching.
 const ARTISTS_TAB_HASH = 'artists';
+const RELEASES_TAB_HASH = 'all-releases';
 
 function parseHashParams(){
   const raw = location.hash.replace(/^#/, '');
   if (!raw) return null;
   const parts = raw.split('/');
   try {
-    // One part names either the Artists tab or an artist page:
-    // "#artists", "#Playboi-Carti".
+    // One part names one of the tabs or an artist page: "#artists",
+    // "#all-releases", "#Playboi-Carti".
     if (parts.length === 1) {
       const artist = decodeHashPart(parts[0]);
       if (!artist) return null;
-      if (artist.trim().toLowerCase() === ARTISTS_TAB_HASH) return { kind: 'tab', tab: 'artists' };
+      const asked = artist.trim().toLowerCase();
+      if (asked === ARTISTS_TAB_HASH) return { kind: 'tab', tab: 'artists' };
+      if (asked === RELEASES_TAB_HASH.replace(/-/g, ' ')) return { kind: 'tab', tab: 'releases' };
       return { kind: 'artist', artist };
     }
     // Two or more parts name an album: artist, an optional section, album.
@@ -3748,6 +3772,12 @@ function updateArtistsHash(){
   if (location.hash !== newHash) history.replaceState(null, '', newHash);
 }
 
+// The All Releases tab's own link, same idea as the Artists tab's.
+function updateReleasesHash(){
+  const newHash = '#' + RELEASES_TAB_HASH;
+  if (location.hash !== newHash) history.replaceState(null, '', newHash);
+}
+
 // One clipboard path for every "Copy Link" item: same toasts, same fallback
 // when the Clipboard API isn't available.
 function copyLinkToClipboard(url){
@@ -3819,7 +3849,8 @@ let crumbRootTab = 'artists';
 // when it isn't the page you're on (see renderCrumbs).
 const CRUMB_ROOTS = {
   home:    { label: 'Home',     go: showHome,                  icon: 'home' },
-  artists: { label: 'Artists',  go: showArtists,               icon: 'artists' }
+  artists:  { label: 'Artists',      go: showArtists,  icon: 'artists' },
+  releases: { label: 'All Releases', go: showReleases, icon: 'releases' }
 };
 
 function setActiveTab(tab){
@@ -3862,6 +3893,10 @@ const CRUMB_GLYPHS = {
       + '<circle cx="9" cy="7" r="4"></circle>'
       + '<path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>'
       + '<path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+  releases: '<rect x="3" y="3" width="7" height="7" rx="1"></rect>'
+      + '<rect x="14" y="3" width="7" height="7" rx="1"></rect>'
+      + '<rect x="14" y="14" width="7" height="7" rx="1"></rect>'
+      + '<rect x="3" y="14" width="7" height="7" rx="1"></rect>'
 };
 
 // Static markup only - the label itself always goes in as textContent.
@@ -3995,6 +4030,23 @@ function showArtists(){
   if (isDrawerLayout()) closeSidebar();
 }
 
+// The All Releases tab: every album, comp and edit on the sheet, grouped by
+// artist A to Z. Keeps a hash like the Artists tab so it can be linked to and
+// a reload comes back to it.
+function showReleases(){
+  selectedArtistPage = null;
+  selectedArtistName = null;
+  selectedAlbumName = null;
+  selectedAlbumSection = null;
+  displayedAlbumSongs = null;
+  setActiveTab('releases');
+  renderReleases();
+  updateReleasesHash();
+  const mainEl = document.querySelector('.main');
+  if (mainEl) mainEl.scrollTop = 0;
+  if (isDrawerLayout()) closeSidebar();
+}
+
 /* ---------- marked songs (the Home Highlights shelf) ---------- */
 
 // Everything marked for one tab, in the order it should be read: by song name,
@@ -4044,11 +4096,11 @@ let randomPlayback = false;
 let randomHistory = [];
 let randomPos = -1;
 
-// Every data-tab in the sidebar, in one place: Home and Artists have pages of
-// their own.
+// Every data-tab in the sidebar, in one place.
 function showTab(tabId){
   if (!tabId || tabId === 'home') { showHome(); return; }
   if (tabId === 'artists') { showArtists(); return; }
+  if (tabId === 'releases') { showReleases(); return; }
 }
 /* ---------- home ---------- */
 
@@ -4449,6 +4501,97 @@ function renderArtists(){
       return;
     }
     goToArtist(item.name);
+  });
+
+  syncCardPlayBadges();
+}
+
+/* ---------- All Releases: every album, comp and edit, one flat grid ---------- */
+
+// The page's cards, in render order, for the same reason artistPageCards
+// exists: a click is resolved by index, and the entry carries the artist the
+// album is filed under so opening it goes through the right tab.
+let releasePageCards = [];
+
+// Every album, comp and edit on the sheet as one list: artist A to Z, then
+// album name A to Z inside each artist. No headings between artists - the
+// artist rides on the card caption like it does on Home, and the list is
+// simply ordered so the whole catalogue reads as one run. Leading emoji are
+// ignored when comparing, the same way the sheet's own album sort treats them.
+function releasesAlphabetical(){
+  const byName = (x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' });
+  const out = [];
+  ARTISTS.forEach(a => {
+    (DATA[a.name] || [])
+      .filter(al => !al.isDivider)
+      .forEach(album => out.push({ artistName: a.name, album }));
+  });
+  // One comparator does both keys: artist first, then album name, with the
+  // section as the last tie-break so a comp and an album sharing a title
+  // keep a fixed order.
+  return out.sort((x, y) => byName(x.artistName, y.artistName)
+    || byName(stripLeadingEmoji(x.album.name), stripLeadingEmoji(y.album.name))
+    || byName(x.album.section || "", y.album.section || ""));
+}
+
+// One album card for this page. Same shell and caption as a Home album card -
+// artist link, then the count - because with no headings the artist has to be
+// on the card itself.
+function releaseCardHtml(idx, entry){
+  const album = entry.album;
+  const coverUrl = (album.cover || "").trim();
+  const coverHtml = /^https?:\/\//i.test(coverUrl)
+    ? `<img src="${esc(coverUrl)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;home-card-fallback&quot;>NO COVER</div>'">`
+    : `<div class="home-card-fallback">NO COVER</div>`;
+  // The caption names the artist and then what kind of release it is - the
+  // sheet's divider name ("Comps", "Edits", ...) where there is one, and the
+  // song count only for a plain album under no divider.
+  const section = (album.section || "").trim();
+  const n = album.songs.length;
+  const kindText = section || `${n} Song${n === 1 ? "" : "s"}`;
+  return `
+    <button class="home-card" type="button" data-idx="${idx}" title="${esc(album.name)}">
+      <div class="home-card-art">${coverHtml}${playBadge("Play this album")}</div>
+      <div class="home-card-name">${esc(album.name)}</div>
+      <div class="home-card-meta">${artistLinkHtml(entry.artistName)} • ${esc(kindText)}</div>
+    </button>`;
+}
+
+function renderReleases(){
+  releasePageCards = releasesAlphabetical();
+
+  const cardsHtml = releasePageCards.map((entry, i) => releaseCardHtml(i, entry)).join("");
+
+  el('content').innerHTML = `<div class="releases-page" id="releasesView">
+    ${cardsHtml ? `<div class="releases-grid">${cardsHtml}</div>` : `<div class="releases-empty">Nothing on the sheet yet.</div>`}
+  </div>`;
+
+  const pageEl = el('releasesView');
+
+  // What each card stands for, so its badge knows whether it's the one loaded.
+  pageEl.querySelectorAll('.home-card').forEach(card => {
+    const entry = releasePageCards[parseInt(card.dataset.idx, 10)];
+    if (entry) card._playAlbum = entry.album;
+  });
+
+  pageEl.addEventListener('click', (e) => {
+    // The artist name in a caption is a link to that artist's page; the
+    // page-wide [data-artist] handler owns it, and this closer one has to
+    // stand aside so the card underneath doesn't open its album as well.
+    if (e.target.closest('[data-artist]')) return;
+    const card = e.target.closest('.home-card');
+    if (!card) return;
+    const entry = releasePageCards[parseInt(card.dataset.idx, 10)];
+    if (!entry) return;
+    // Re-resolve against DATA, the same way every other card does, so a
+    // background refresh can't leave a click opening a stale snapshot.
+    const match = findAlbumByNames(entry.artistName, entry.album.name, entry.album.section);
+    if (!match) { showToast("That album isn't on the sheet anymore."); return; }
+    if (e.target.closest('.home-card-play')) {
+      if (!toggleCardPlayback(card)) playAlbumFirstTrack(match.artistName, match.album);
+      return;
+    }
+    selectAlbum(match.artistName, match.album);
   });
 
   syncCardPlayBadges();
@@ -4994,6 +5137,8 @@ function refreshInPlace(){
   // the sheet, so it has to be redrawn too - otherwise a background refresh
   // leaves it showing artists that were renamed or emptied.
   if (activeTabName === 'artists') { renderArtists(); return; }
+  // Same for All Releases: it's built from the sheet too.
+  if (activeTabName === 'releases') { renderReleases(); return; }
 
   if (!selectedArtistName || !selectedAlbumName) return;
 
