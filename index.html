@@ -1001,21 +1001,26 @@
     width:12px; height:12px; display:inline-block;
     vertical-align:-2px; margin-right:5px;
   }
+  /* Comp pill on a track that was cross-listed out of a comp onto another
+     album. The history: a tiny uppercase outline pill with a ◆ diamond, then
+     a cover thumbnail + underline link, then a soft pill with a tracked
+     "FROM" label. The label was the part that still looked off, so the pill
+     now carries the comp name alone - no label, no icon, no underline and
+     nothing that moves. Hover only lifts the fill and brightens the name;
+     the pill itself is the affordance. */
   .title-cell .t-comp-tag{
-    display:inline-flex; align-items:center; gap:5px;
-    margin-top:5px; padding:2px 8px 2px 7px;
-    border:1px solid rgba(255,255,255,.22); border-radius:20px;
-    font-size:.62rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
-    color:var(--text-dim); max-width:fit-content;
-    cursor:pointer;
-    transition:color .18s ease, border-color .18s ease;
+    display:inline-block; max-width:100%; margin-top:5px; padding:3px 10px;
+    background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.07);
+    border-radius:14px; font-family:inherit; text-align:left;
+    font-size:.68rem; font-weight:600; letter-spacing:.01em; text-transform:none;
+    line-height:1.25; color:var(--text); cursor:pointer;
+    transition:background-color .18s ease, border-color .18s ease;
   }
-  .title-cell .t-comp-tag::before{
-    content:"◆"; font-size:.5rem; color:var(--stamp-fixed); opacity:.55;
-    transition:opacity .18s ease;
-  }
-  .title-cell .t-comp-tag:hover{border-color:var(--stamp-fixed); color:var(--text);}
-  .title-cell .t-comp-tag:hover::before{opacity:1;}
+  .title-cell .t-comp-tag .ct-name{color:var(--text); font-weight:600; transition:color .18s ease;}
+  .title-cell .t-comp-tag .ct-by{color:var(--text-dim); font-weight:500;}
+  .title-cell .t-comp-tag:hover{background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.12);}
+  .title-cell .t-comp-tag:hover .ct-name{color:var(--stamp-fixed);}
+  .title-cell .t-comp-tag:focus-visible{outline:1px solid var(--stamp-fixed); outline-offset:2px;}
   .credit-cell{color:var(--text-dim); font-size:.76rem; max-width:280px;}
   .release-cell{color:var(--text-dim); font-size:.76rem; white-space:nowrap;}
   .notes-cell{color:var(--text-dim); font-size:.76rem; max-width:400px; line-height:1.5;}
@@ -5995,15 +6000,16 @@ function renderCaseFile(artistName, album){
     else if (artistLine) featuresHtml = `<div class="t-features">${artistLine}</div>`;
     const newTagHtml = isRecentDate(song.releaseDate) ? `<span class="t-new-tag" title="File date within the last week">New</span>` : "";
     const crossedArtists = song.crossListed && song.fromArtist && song.fromArtist !== artistName;
-    const compTagLabel = crossedArtists ? `${song.fromAlbum} — ${song.fromArtist}` : song.fromAlbum;
     // The chip's only job is to take a comp song back to the comp it was
     // pulled from (the Original Era cell also files it under edits). A copy
     // that came from an EDITS album - e.g. an edit cross-listed onto another
     // artist's edits - is not a comp listing, so it gets no chip at all.
     const fromComp = song.crossListed && (song.fromSection || "").trim().toLowerCase() === "comps";
-    const compTagHtml = (fromComp && song.fromAlbum)
-      ? `<div class="t-comp-tag" data-from-album="${esc(song.fromAlbum)}" data-from-artist="${esc(song.fromArtist || artistName)}" data-from-section="${esc(song.fromSection || "")}" title="Also appears on &quot;${esc(song.fromAlbum)}&quot;${crossedArtists ? ` by ${esc(song.fromArtist)}` : ""}">${esc(compTagLabel)}</div>`
-      : "";
+    let compTagHtml = "";
+    if (fromComp && song.fromAlbum){
+      const byHtml = crossedArtists ? ` <span class="ct-by">— ${esc(song.fromArtist)}</span>` : "";
+      compTagHtml = `<button type="button" class="t-comp-tag" data-from-album="${esc(song.fromAlbum)}" data-from-artist="${esc(song.fromArtist || artistName)}" data-from-section="${esc(song.fromSection || "")}" aria-label="Open the comp &quot;${esc(song.fromAlbum)}&quot;${crossedArtists ? ` by ${esc(song.fromArtist)}` : ""}"><span class="ct-name">${esc(song.fromAlbum)}</span>${byHtml}</button>`;
+    }
     // No "Copy Link" here any more: song links are gone (see the deep-linking
     // comment), and the album's own link is in the header's ⋯ menu.
     const linkMenuItems = [
