@@ -121,14 +121,28 @@
   }
   .sidebar-close:hover{color:var(--text); background:rgba(255,255,255,.07);}
   .sidebar-close svg{width:19px; height:19px; display:block;}
+  /* Back / forward pair, top-left of the panel - the trail's replacement now
+     that the breadcrumb is gone. Same 32px square and glyph weight as the
+     toggle opposite it, and the -4px pull on the pair's margin puts the first
+     arrow on the same x as the nav rows' icons below (10px margin + 10px
+     padding = 20px). Disabled (nothing to go back to) dims to a ghost rather
+     than disappearing, so the row doesn't jump when history fills up. */
+  .nav-history{display:flex; align-items:center; gap:2px; margin-left:-4px;}
+  .sidebar-nav-btn{
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    width:32px; height:32px; padding:0;
+    background:none; border:none; border-radius:6px; color:var(--text-dim);
+    cursor:pointer; transition:color .15s ease, background .15s ease, opacity .15s ease;
+  }
+  .sidebar-nav-btn:hover:not(:disabled){color:var(--text); background:rgba(255,255,255,.07);}
+  .sidebar-nav-btn:disabled{opacity:.28; cursor:default;}
+  .sidebar-nav-btn svg{width:19px; height:19px; display:block;}
   /* No rules between the header, the tabs and the bottom rows: the panel is
      one continuous surface, and the only line left is the one against the
      content column. */
   .sidebar-header{padding:20px 18px 8px;}
-  /* One control left in here now that the YouTube link is a pill at the foot
-     of the panel, so the row has to be pushed right by hand - space-between
-     with a single child would park the toggle against the left edge. */
-  .header-top-row{display:flex; align-items:center; justify-content:flex-end; gap:14px; min-height:32px;}
+  /* History arrows on the left, the collapse / close toggle on the right. */
+  .header-top-row{display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:32px;}
 
   /* ---------- collapsed rail ----------
      The header's toggle shrinks the docked panel to an icon column: the
@@ -140,6 +154,9 @@
   html.sb-collapsed .sidebar{width:64px;}
   html.sb-collapsed .sidebar-header{padding:20px 0 8px;}
   html.sb-collapsed .header-top-row{justify-content:center;}
+  /* Three 32px buttons don't fit a 64px rail; the arrows only exist while the
+     panel is wide enough to carry them. */
+  html.sb-collapsed .nav-history{display:none;}
   html.sb-collapsed .sidebar-close{margin:-4px 0;}
   html.sb-collapsed .nav-item{justify-content:center; padding:11px 0;}
   /* Same treatment for the pill: the label is hidden by the .nav-label rule
@@ -295,19 +312,22 @@
   .demo-banner b{text-transform:uppercase; letter-spacing:.04em;}
 
   /* ---------- search bar ---------- */
-  /* The top bar is the second floating panel: inset from the window and from
-     the sidebar, rounded, on the same translucent panel surface as the rest.
-     It stays sticky so it hovers over the content as it scrolls beneath. */
+  /* The search pill is the whole top bar now that the breadcrumb is gone: a
+     compact floating capsule centred over the content, on the same translucent
+     panel surface as the rest of the chrome. It stays sticky so it hovers over
+     the page as it scrolls beneath, and being only as wide as the field means
+     the top of the page is left open on either side. */
   .search-bar-wrap{
     position:sticky; top:var(--shell-gap); z-index:15;
     display:flex; justify-content:center;
-    margin:var(--shell-gap) var(--shell-gap) 0;
+    width:min(500px, calc(100% - var(--shell-gap) * 2));
+    margin:var(--shell-gap) auto 0;
     background:rgba(var(--panel-rgb),.86);
     backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
     border:1px solid var(--panel-border);
-    border-radius:var(--panel-radius);
+    border-radius:999px;
     box-shadow:var(--panel-shadow);
-    padding:12px 14px;
+    padding:6px;
     transition:background-color var(--theme-transition) ease,
                border-color .3s ease;
   }
@@ -317,7 +337,7 @@
      class comes off and the usual blur is back.
      A pseudo-element rather than a background swap, because opacity is the one
      part of this that can fade - and `z-index:-1` still paints it above the
-     wrap's own background but under the search bar and the crumbs.
+     wrap's own background but under the search field.
      --artist-tint is published on <html> by applyArtistBanner(). */
   .search-bar-wrap::before{
     content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
@@ -329,16 +349,12 @@
   /* The tint reaches the panel's own edge as well, so the rounded outline
      changes with the fill instead of staying neutral grey. */
   .search-bar-wrap.artist-tinted{border-color:rgb(var(--artist-tint, 120 120 120) / .5);}
-  /* Everything sitting on the tinted band wears the artist's colour too - the
-     search box and the trail were the only things left in the neutral theme
-     greys, which made them read as stickers dropped on the band.
-     The text and edges use --artist-ink: the same hue as the accent lifted
-     almost to the top of the range, because the accent itself is a mid-tone
-     and only reached ~3:1 against the dark wash - visible, but muddy. The box
-     itself goes darker than the band (black at 32% over the tint) so the ink
-     has something to read against, instead of a lighter tint that washed the
-     text out. Only while the bar is tinted: everywhere else these rules
-     don't exist. */
+  /* The field wears the artist's ink while the bar is tinted, same reasoning
+     as before: the accent itself is a mid-tone and only reached ~3:1 against
+     the dark wash, so the text and edges use --artist-ink (the same hue lifted
+     almost to the top of the range) and the field goes darker than the band so
+     the ink has something to read against. Only while the bar is tinted:
+     everywhere else these rules don't exist. */
   .search-bar-wrap.artist-tinted .search-bar{
     background-color:rgba(0, 0, 0, .32);
     border-color:rgb(var(--artist-ink, 225 225 235) / .5);
@@ -349,59 +365,14 @@
   /* Focus still wins over the tint - the white edge is the site's own cue. */
   .search-bar-wrap.artist-tinted .search-bar:focus-within{border-color:var(--stamp-fixed);}
   .search-bar-wrap.artist-tinted .search-bar:focus-within > svg{color:var(--stamp-fixed);}
-  .search-bar-wrap.artist-tinted .crumbs{color:rgb(var(--artist-ink, 225 225 235) / .78);}
-  .search-bar-wrap.artist-tinted .crumb-link:hover{color:rgb(var(--artist-ink, 225 225 235));}
-  .search-bar-wrap.artist-tinted .crumb-current{color:rgb(var(--artist-ink, 225 225 235));}
-  .search-bar-wrap.artist-tinted .crumb-sep{color:rgb(var(--artist-ink, 225 225 235) / .5);}
-  /* Where you are, on the left of the bar - the same idea as an address bar.
-     Absolutely positioned so the search keeps sitting dead centre of the
-     column: the trail only ever occupies the space that was already empty
-     either side of the 440px bar, and truncates rather than shoving the bar
-     off-centre. Sits 22px in from the panel's edge - its 14px padding plus
-     8px, so it clears the rounded corner. */
-  .crumbs{
-    position:absolute; left:22px; top:50%; transform:translateY(-50%);
-    display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden;
-    /* Half the row, minus half the search bar, minus this left inset and an
-       8px gap: the trail can grow right up to the bar but never over it. */
-    max-width:calc(50% - 272px);
-    font-family:var(--mono); font-size:.86rem; font-weight:500;
-    color:var(--text-dim); white-space:nowrap;
-  }
-  /* Every step is icon + label. The tab you came from wears the same glyph it
-     has in the sidebar, so the trail reads as the tab's own path rather than
-     as a generic list of words. */
-  .crumb-link, .crumb-current{display:inline-flex; align-items:center; gap:6px; min-width:0;}
-  .crumb-icon{flex:none; display:flex;}
-  .crumb-icon svg{width:16px; height:16px; display:block;}
-  /* The way back keeps its full text; the page you're on is what gets
-     ellipsised when the row runs out of width. */
-  .crumb-link{
-    flex:none; padding:0; border:none; background:none;
-    font:inherit; color:inherit; cursor:pointer;
-    transition:color .15s ease;
-  }
-  /* Brightening is the whole hover cue - no underline, which would read as a
-     link inside a bar that's already made of links. */
-  .crumb-link:hover{color:var(--text);}
-  /* The page you're on: brighter than the links, and never a target. */
-  .crumb-current{
-    flex:1 1 auto; color:var(--text); font-weight:600; transition:color .3s ease;
-  }
-  .crumb-text{min-width:0; overflow:hidden; text-overflow:ellipsis;}
-  /* Fixed grey, not --stamp-dim: the separator is punctuation between the
-     links, not part of the themed stamp, and letting the album colour reach
-     it turned the chevrons red on a red album. Same reasoning as
-     .commit-sha. */
-  .crumb-sep{flex:none; color:#555555; font-size:.9em;}
 
   .search-bar{
     position:relative;
-    display:flex; align-items:center; gap:10px; width:100%; max-width:440px;
-    /* Recessed field inside the floating bar: darker than the panel so it
-       reads as an input sitting in the pane, not a second card on top of it. */
-    background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.07); border-radius:12px;
-    padding:9px 12px; transition:background-color .3s ease, border-color .15s ease;
+    display:flex; align-items:center; gap:10px; width:100%;
+    /* Recessed field inside the capsule: darker than the panel so it reads
+       as an input sitting in the glass, not a second card on top of it. */
+    background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.07); border-radius:999px;
+    padding:9px 14px; transition:background-color .3s ease, border-color .15s ease;
   }
   .search-bar:focus-within{border-color:var(--stamp-fixed);}
   .search-bar > svg{width:15px; height:15px; color:var(--text-dim); flex-shrink:0;}
@@ -419,19 +390,6 @@
   .search-clear:hover{color:var(--text);}
   .search-clear svg{width:13px; height:13px; display:block;}
   .search-bar.has-value .search-clear{display:inline-flex;}
-
-  /* When the row can't spare the space either side of the centred search bar,
-     the trail moves onto its own line above it instead of shrinking into
-     stubs ("A… › P… › t…"), which reads as damage rather than as a path.
-     Everything left of the search bar is empty anyway, so the line only costs
-     the header a few pixels. */
-  @media (min-width:821px) and (hover:hover) and (max-width:1200px){
-    .search-bar-wrap{flex-direction:column; align-items:stretch; gap:8px;}
-    /* On its own line the trail starts at the panel's padding edge (plus 2px
-       to line its glyph up with the search field's border). */
-    .crumbs{position:static; transform:none; left:auto; max-width:none; order:-1; padding-left:2px;}
-    .search-bar{max-width:440px; width:100%; margin:0 auto;}
-  }
 
   .search-results{
     display:none;
@@ -1916,7 +1874,8 @@
        idea only: here every rule the toggle turns on is turned back off. */
     html.sb-collapsed .app > .sidebar{width:var(--sidebar-w);}
     html.sb-collapsed .sidebar-header{padding:20px 18px 8px;}
-    html.sb-collapsed .header-top-row{justify-content:flex-end;}
+    html.sb-collapsed .header-top-row{justify-content:space-between;}
+    html.sb-collapsed .nav-history{display:flex;}
     html.sb-collapsed .sidebar-close{margin:-4px -6px -4px 0;}
     html.sb-collapsed .nav-item{justify-content:flex-start; padding:11px 10px;}
     html.sb-collapsed .yt-pill{justify-content:flex-start; padding:11px 10px;}
@@ -1933,15 +1892,10 @@
        collapsed flag in storage from a desktop visit, and the rail rules are
        all undone here - so the bar has to go back to the full width too. */
     html.sb-collapsed .player{left:var(--shell-gap);}
-    .search-bar-wrap{position:static; margin:8px var(--shell-gap) 0; padding:12px 14px; flex-direction:column; align-items:stretch; gap:9px;}
-    /* No empty space either side of a full-width search bar to sit in, so the
-       trail takes its own line above it, flush with the panel's padding. */
-    .crumbs{position:static; transform:none; left:auto; max-width:100%; order:-1; font-size:.8rem;}
-    /* These are the only way back up a level on a phone, and at 14px tall the
-       text alone is a fiddly target. Pad the box out to ~26px and pull the same
-       amount back with a negative margin so the line still sits where it did. */
-    .crumb-link{padding:6px 0; margin:-6px 0;}
-    .search-bar{max-width:none; flex:1 1 0; min-width:0; width:auto;}
+    /* Static on phones: the search pill scrolls away with the page under the
+       sticky menu pill, spanning the column (the base width caps at
+       calc(100% - 2 * gap) and auto margins centre it). */
+    .search-bar-wrap{position:static; margin:8px auto 0;}
     .case-file{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
     body:not(.has-player) .case-file{padding-bottom:var(--player-gap);}
     .home{--home-pad-top:16px; padding:var(--home-pad-top) 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
@@ -2202,6 +2156,17 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="header-top-row">
+        <!-- Back / forward through the pages visited this session. The stack
+             is the app's own (see recordVisit), because the router replaces
+             the URL instead of stacking browser-history entries. -->
+        <div class="nav-history">
+          <button class="sidebar-nav-btn" id="navBackBtn" type="button" aria-label="Go back" title="Go back" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"></path></svg>
+          </button>
+          <button class="sidebar-nav-btn" id="navFwdBtn" type="button" aria-label="Go forward" title="Go forward" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"></path></svg>
+          </button>
+        </div>
         <button class="sidebar-close" id="sidebarCloseBtn" type="button" aria-label="Close menu" title="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <path d="M21.97 15V9C21.97 4 19.97 2 14.97 2H8.96997C3.96997 2 1.96997 4 1.96997 9V15C1.96997 20 3.96997 22 8.96997 22H14.97C19.97 22 21.97 20 21.97 15Z"></path>
@@ -2292,7 +2257,6 @@
   <main class="main">
     <button class="menu-btn" id="menuBtn" aria-controls="sidebar" aria-expanded="false">☰ menu</button>
     <div class="search-bar-wrap">
-      <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
       <div class="search-bar" id="searchBarWrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         <input type="text" class="search-input" id="searchInput" placeholder="Search songs…" autocomplete="off">
@@ -3933,28 +3897,10 @@ let activeTabName = null;
 // that can reach setActiveTab() is the visitor themselves.
 let moreAutoOpen = false;
 
-// The tab the trail hangs off. Home and Artists both lead into artist pages,
-// so the first crumb has to be whichever tab the visitor actually set out
-// from - landing on Carti from Home should read "Home > Playboi Carti", not
-// claim they started in Artists. Artist and album pages pass null here, which
-// leaves the last real tab in place, so the root survives the whole descent.
-// A cold link straight to an artist has no tab to remember and falls back to
-// Artists, which is where that page sits in the tree.
-let crumbRootTab = 'artists';
-
-// The tabs the trail can hang off. Each one is the way back to its own page
-// when it isn't the page you're on (see renderCrumbs).
-const CRUMB_ROOTS = {
-  home:    { label: 'Home',     go: showHome,                  icon: 'home' },
-  artists:  { label: 'Artists',      go: showArtists,  icon: 'artists' },
-  releases: { label: 'All Releases', go: showReleases, icon: 'releases' }
-};
-
 function setActiveTab(tab){
   activeTabName = tab || null;
-  if (tab) crumbRootTab = tab;
   // A drawer can't hold the active row while it is shut, so navigating to one
-  // of its three tabs opens it - a link straight to #best-of lands with the row
+  // of its tabs opens it - a link straight to #all-releases lands with the row
   // visible and marked. Kept out of the saved state: this is a side effect of
   // navigating, not a change of preference.
   const moreGroup = el('moreGroup');
@@ -3967,106 +3913,83 @@ function setActiveTab(tab){
     if (on) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
-  // Every route change comes through here, and by now the selection state is
-  // already updated, so this is the one place the trail has to be rebuilt.
-  renderCrumbs();
   // The content swap that follows happens in the same task, so a microtask
   // lands after it: the bar can then tell whether the page it is sitting over
   // still has a banner behind it (see syncTopBarTint).
   queueMicrotask(syncTopBarTint);
 }
 
-/* ---------------- breadcrumb ----------------
-   The "you are here" in the top bar, built from the same state the router
-   already keeps rather than from the hash, so it can never disagree with the
-   page that's actually on screen: a tab on its own, then <tab> > artist on an
-   artist page, then <tab> > artist > album. The tab, artist and album crumbs
-   are the way back out; the last one is the page you're on and isn't a
-   target. The tab crumb is drawn with the sidebar's own glyph for that tab. */
-const CRUMB_GLYPHS = {
-  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>'
-      + '<path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>',
-  artists: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>'
-      + '<circle cx="9" cy="7" r="4"></circle>'
-      + '<path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>'
-      + '<path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
-  releases: '<rect x="3" y="3" width="7" height="7" rx="1"></rect>'
-      + '<rect x="14" y="3" width="7" height="7" rx="1"></rect>'
-      + '<rect x="14" y="14" width="7" height="7" rx="1"></rect>'
-      + '<rect x="3" y="14" width="7" height="7" rx="1"></rect>'
-};
+/* ---------------- back / forward through visited pages ----------------
+   The router writes every page into the URL with history.replaceState(), so
+   the browser's own history has a single entry for the whole visit and its
+   back button leaves the site. This is the app's own trail instead: every page
+   a show* / selectAlbum call lands on is recorded as one entry, and the two
+   arrows in the sidebar header walk that list. An entry keeps what the router
+   needs to replay the page - the same names a hash carries - and a visit that
+   resolves to the page already on screen (Home while on Home, the same album
+   again) is not recorded twice. Going back and then opening something new
+   drops the forward entries, the way a browser does. */
+const NAV_HISTORY_LIMIT = 100;
+const navHistory = [];
+let navHistoryIndex = -1;
+let navReplaying = false;
 
-// Static markup only - the label itself always goes in as textContent.
-function crumbIcon(name){
-  const wrap = document.createElement('span');
-  wrap.className = 'crumb-icon';
-  wrap.setAttribute('aria-hidden', 'true');
-  const glyph = CRUMB_GLYPHS[name];
-  const filled = !!glyph && typeof glyph === 'object' && glyph.filled;
-  const body = typeof glyph === 'string' ? glyph : (glyph ? glyph.body : '');
-  wrap.innerHTML = '<svg viewBox="0 0 24 24" '
-    + (filled
-        ? 'fill="currentColor" focusable="false">'
-        : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">')
-    + body + '</svg>';
-  return wrap;
+function navEntryKey(entry){
+  if (entry.type === 'home') return 'home';
+  if (entry.type === 'artists') return 'artists';
+  if (entry.type === 'releases') return 'releases';
+  if (entry.type === 'artist') return `artist:${(entry.artist || '').toLowerCase()}`;
+  return `album:${(entry.artist || '').toLowerCase()}|${(entry.section || '').toLowerCase()}|${(entry.album || '').toLowerCase()}`;
 }
 
-function renderCrumbs(){
-  const nav = el('crumbs');
-  if (!nav) return;
+function syncNavHistoryButtons(){
+  const back = el('navBackBtn');
+  const fwd = el('navFwdBtn');
+  if (back) back.disabled = navHistoryIndex <= 0;
+  if (fwd) fwd.disabled = navHistoryIndex >= navHistory.length - 1;
+}
 
-  // Whichever tab the trail hangs off, in one table.
-  const root = CRUMB_ROOTS[crumbRootTab] || CRUMB_ROOTS.artists;
-  const artistName = selectedArtistPage || selectedArtistName;
+// Called at the end of every show* / selectAlbum. A replay (back/forward)
+// already moved the pointer and must not push a second copy of the page.
+function recordVisit(entry){
+  if (navReplaying) { syncNavHistoryButtons(); return; }
+  const key = navEntryKey(entry);
+  const current = navHistory[navHistoryIndex];
+  if (current && current.key === key) { syncNavHistoryButtons(); return; }
+  if (navHistoryIndex < navHistory.length - 1) navHistory.splice(navHistoryIndex + 1);
+  navHistory.push({ ...entry, key });
+  if (navHistory.length > NAV_HISTORY_LIMIT) navHistory.shift();
+  navHistoryIndex = navHistory.length - 1;
+  syncNavHistoryButtons();
+}
 
-  const trail = [];
-  if (!artistName) {
-    // A tab: the root is the page you're on, so it isn't a target.
-    trail.push({ label: root.label, icon: root.icon });
-  } else if (selectedArtistPage) {
-    trail.push(root);
-    trail.push({ label: artistName });
-  } else {
-    trail.push(root);
-    trail.push({ label: artistName, go: () => showArtist(artistName) });
-    trail.push({ label: selectedAlbumName });
+function goNavHistory(delta){
+  const target = navHistoryIndex + delta;
+  if (target < 0 || target >= navHistory.length) return;
+  const entry = navHistory[target];
+  navHistoryIndex = target;
+  navReplaying = true;
+  try {
+    if (entry.type === 'home') showHome();
+    else if (entry.type === 'artists') showArtists();
+    else if (entry.type === 'releases') showReleases();
+    else if (entry.type === 'artist') {
+      const artist = findArtistByName(entry.artist);
+      if (artist && artistAlbumCount(artist.name)) showArtist(artist.name);
+      else showHome();
+    } else if (entry.type === 'album') {
+      const hit = findAlbumByNames(entry.artist, entry.album, entry.section);
+      if (hit) selectAlbum(hit.artistName, hit.album);
+      else showHome();
+    }
+  } finally {
+    navReplaying = false;
   }
-
-  nav.textContent = "";
-  trail.forEach((part, i) => {
-    if (i) {
-      const sep = document.createElement('span');
-      sep.className = 'crumb-sep';
-      sep.setAttribute('aria-hidden', 'true');
-      sep.textContent = '›';
-      nav.appendChild(sep);
-    }
-    // Only the first step is a tab, so only it carries a glyph; the artist and
-    // album steps are just names.
-    const icon = i === 0 && part.icon ? part.icon : null;
-    const step = document.createElement(part.go ? 'button' : 'span');
-    if (part.go) {
-      step.type = 'button';
-      step.className = 'crumb-link';
-      step.title = `Go to ${part.label}`;
-      step.addEventListener('click', part.go);
-    } else {
-      step.className = 'crumb-current';
-      step.setAttribute('aria-current', 'page');
-    }
-    if (icon) step.appendChild(crumbIcon(icon));
-    const text = document.createElement('span');
-    text.className = 'crumb-text';
-    text.textContent = part.label;
-    step.appendChild(text);
-    nav.appendChild(step);
-    // A title only earns its place when the name didn't fit - it's then the
-    // only way to read the whole thing without clicking through. Measured
-    // after the append, since nothing has a width until it's in the document.
-    if (!part.go && text.scrollWidth > text.clientWidth + 1) step.title = part.label;
-  });
+  syncNavHistoryButtons();
 }
+
+el('navBackBtn').addEventListener('click', () => goNavHistory(-1));
+el('navFwdBtn').addEventListener('click', () => goNavHistory(1));
 
 // The Home tab: three shelves - artists, comps, edits - rebuilt (and
 // re-shuffled) on every visit. No album is selected, the address bar drops
@@ -4085,6 +4008,7 @@ function showHome(){
   if (mainEl) mainEl.scrollTop = 0;
   sizeHomeRows();
   if (isDrawerLayout()) closeSidebar();
+  recordVisit({ type: 'home' });
 }
 
 // One artist's page: who they are at the top, then their catalogue split by
@@ -4107,6 +4031,7 @@ function showArtist(artistName){
   if (mainEl) mainEl.scrollTop = 0;
   updateArtistHash(artistName);
   if (isDrawerLayout()) closeSidebar();
+  recordVisit({ type: 'artist', artist: artistName });
 }
 
 // The Artists tab: every artist with something on the sheet, in a grid that
@@ -4125,6 +4050,7 @@ function showArtists(){
   const mainEl = document.querySelector('.main');
   if (mainEl) mainEl.scrollTop = 0;
   if (isDrawerLayout()) closeSidebar();
+  recordVisit({ type: 'artists' });
 }
 
 // The All Releases tab: every album, comp and edit on the sheet, grouped by
@@ -4142,6 +4068,7 @@ function showReleases(){
   const mainEl = document.querySelector('.main');
   if (mainEl) mainEl.scrollTop = 0;
   if (isDrawerLayout()) closeSidebar();
+  recordVisit({ type: 'releases' });
 }
 
 /* ---------- marked songs (the Home Highlights shelf) ---------- */
@@ -5163,9 +5090,6 @@ window.addEventListener('resize', () => {
     // A different width means a different column count, so an artist block's
     // cut-off has to be re-counted.
     syncArtistSections();
-    // And a different width means the trail may or may not still fit, which
-    // decides whether the open page needs a title to reveal its full name.
-    renderCrumbs();
   }, 100);
 });
 
@@ -5224,7 +5148,10 @@ function refreshInPlace(){
     if (still.name !== selectedArtistPage) {
       selectedArtistPage = still.name;
       updateArtistHash(still.name);
-      renderCrumbs();   // the sheet renamed this artist under us
+      // The sheet renamed this artist under us - keep the history entry in
+      // step so Back/Forward still resolves the page.
+      const cur = navHistory[navHistoryIndex];
+      if (cur && cur.type === 'artist') { cur.artist = still.name; cur.key = navEntryKey(cur); }
     }
     renderArtistPage(still.name);
     return;
@@ -5565,8 +5492,8 @@ function applyArtistBanner(headEl, artistName){
     }
     // The top bar reads the same variables off the root - the banner's own
     // copies only reach its own subtree - so publish both there before
-    // anything looks. The accent is what the search box edge and the crumbs
-    // are painted in while the bar is tinted.
+    // anything looks. The accent is what the search box edge is painted in
+    // while the bar is tinted.
     document.documentElement.style.setProperty('--artist-tint', tint);
     document.documentElement.style.setProperty('--artist-accent', accent);
     document.documentElement.style.setProperty('--artist-ink', inkTint(accent));
@@ -5817,6 +5744,7 @@ function selectAlbum(artistName, album){
   if (mainEl) mainEl.scrollTop = 0;
   updateUrlHash(artistName, album.name, album.section);
   if (isDrawerLayout()) closeSidebar();
+  recordVisit({ type: 'album', artist: artistName, album: album.name, section: album.section || '' });
 }
 
 /* Lines the description's "Read More" up with the end of the runtime value.
