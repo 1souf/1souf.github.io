@@ -1176,8 +1176,10 @@
     box-shadow:var(--panel-shadow);
     /* Above the queue dimmer (76) so the bar stays lit and usable while the
        queue is open - its playback menu lives inside this stacking context
-       and would otherwise be dimmed with it - but under the drawer (79).
-       The drawer stops at --queue-bottom, so the bar never overlaps it. */
+       and would otherwise be dimmed with it - and above the drawer (77) too:
+       the drawer is a full-height pane, so on a narrower window the bar
+       floats in front of its bottom corner rather than being cut off by it.
+       The bar never moves when the queue opens. */
     display:flex; align-items:center; padding:0 18px; gap:26px; z-index:78;
     /* The transport column is the seek row's own width; the two side columns
        split whatever is left of the capsule equally, so the controls always
