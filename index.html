@@ -336,19 +336,28 @@
     position:sticky; top:var(--shell-gap); z-index:78;
     width:min(500px, calc(100% - var(--shell-gap) * 2));
     margin:var(--shell-gap) auto 0;
-    border:1px solid var(--panel-border);
+    /* Transparent: it only reserves the 1px the hairline takes up, keeping
+       the pill at 51px. The line itself is painted on the glass layer below,
+       which is the only layer that reaches the capsule's outer edge. */
+    border:1px solid transparent;
     border-radius:999px;
     box-shadow:var(--panel-shadow);
-    transition:border-color .3s ease;
   }
   /* The capsule's glass: panel fill plus the frosted blur, in its own layer
-     below the tint and the content. `z-index:-2` puts it under ::before. */
+     below the tint and the content. `z-index:-2` puts it under ::before.
+     inset:-1px rather than 0: an absolutely positioned box is laid out in
+     the padding box, so inset:0 stopped at the inner edge of the border and
+     left the 1px ring with no fill and no blur under it - the page behind
+     showed through raw there, reading as a lighter halo around the capsule
+     whenever the bar floated over artwork. The hairline is drawn on top of
+     the glass as an inset ring instead of as the wrap's border. */
   .search-bar-wrap::after{
-    content:""; position:absolute; inset:0; z-index:-2; pointer-events:none;
+    content:""; position:absolute; inset:-1px; z-index:-2; pointer-events:none;
     border-radius:inherit;
     background:rgba(var(--panel-rgb),.86);
     backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
-    transition:background-color var(--theme-transition) ease;
+    box-shadow:inset 0 0 0 1px var(--panel-border);
+    transition:background-color var(--theme-transition) ease, box-shadow .3s ease;
   }
   /* On an artist page the capsule wears the artist's own colour while their
      banner is still behind it, so the band reads as running up behind the bar
@@ -359,7 +368,7 @@
      glass layer but under the search field.
      --artist-tint is published on <html> by applyArtistBanner(). */
   .search-bar-wrap::before{
-    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    content:""; position:absolute; inset:-1px; z-index:-1; pointer-events:none;
     border-radius:inherit;
     background:rgb(var(--artist-tint, 120 120 120) / .45);
     opacity:0; transition:opacity .3s ease;
@@ -367,7 +376,7 @@
   .search-bar-wrap.artist-tinted::before{opacity:1;}
   /* The tint reaches the capsule's own edge as well, so the rounded outline
      changes with the fill instead of staying neutral grey. */
-  .search-bar-wrap.artist-tinted{border-color:rgb(var(--artist-tint, 120 120 120) / .5);}
+  .search-bar-wrap.artist-tinted::after{box-shadow:inset 0 0 0 1px rgb(var(--artist-tint, 120 120 120) / .5);}
   /* The field wears the artist's ink while the bar is tinted: the accent
      itself is a mid-tone and only reached ~3:1 against the dark wash, so the
      icon, the placeholder and the clear button use --artist-ink (the same hue
@@ -378,7 +387,7 @@
   .search-bar-wrap.artist-tinted .search-clear{color:rgb(var(--artist-ink, 225 225 235) / .82);}
   /* Focus still wins over the tint - the white edge is the site's own cue.
      Both rules sit after the tint rules so they win on equal specificity. */
-  .search-bar-wrap:focus-within{border-color:var(--stamp-fixed);}
+  .search-bar-wrap:focus-within::after{box-shadow:inset 0 0 0 1px var(--stamp-fixed);}
   .search-bar-wrap:focus-within .search-bar > svg{color:var(--stamp-fixed);}
 
   /* 49px inside the capsule's 1px border keeps the whole pill at 51px - the
@@ -1992,7 +2001,13 @@
        collapsed flag in storage from a desktop visit, and the rail rules are
        all undone here - so the bar has to go back to the full width too. */
     html.sb-collapsed .player{left:0;}
-    .search-bar-wrap{position:static; padding:12px 18px; flex-direction:column; align-items:stretch; gap:9px;}
+    /* relative, not static: the glass and tint layers (::after / ::before)
+       are absolutely positioned, and on a static wrap their containing block
+       was the whole .main - the capsule's fill, blur and hairline stretched
+       across the entire page behind the content. Relative keeps the wrap in
+       flow exactly as static did, and makes it the anchor for its own
+       layers. */
+    .search-bar-wrap{position:relative; padding:12px 18px; flex-direction:column; align-items:stretch; gap:9px;}
     .search-bar{max-width:none; flex:1 1 0; min-width:0; width:auto;}
     .case-file{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
     body:not(.has-player) .case-file{padding-bottom:var(--player-gap);}
