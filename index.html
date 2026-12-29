@@ -646,28 +646,54 @@
        note to its own row at the wrong size. */
     container-type:inline-size; container-name:artisthead;}
   /* One flat band of the artist's colour (--artist-tint, the average of their
-     picture, set from JS) running the full width of the column. It used to be
-     two ellipses anchored top-left, which read as a spotlight sitting behind
-     the portrait rather than as the page's colour.
-     The band holds that colour from the top of the column down past the meta
-     line, then fades out inside the gap between the header and the first
-     section - hence --artist-fade is the same number as that gap, and `bottom`
-     is derived from it, so the wash is always gone exactly where Comps
-     starts. */
-  .artist-banner{
-    --artist-tint:120 120 120;
+     picture, set from JS). It used to be two ellipses anchored top-left, which
+     read as a spotlight sitting behind the portrait rather than as the page's
+     colour.
+     The colour itself is painted by .artist-wash, a viewport-fixed layer at
+     the very back of the page (see below), so the band runs full-bleed to the
+     window's top and left edges - up behind the search pill and the shell's
+     top strip, and out behind the floating sidebar - instead of stopping at
+     the content column's corner. This element is only the band's geometry in
+     the page: from the top of the column, past the header, ending inside the
+     gap before the first section (--artist-fade is that gap - the head's 30px
+     bottom margin collapses with the section's 34px top margin - so `bottom`
+     is derived from it and the wash is always gone exactly where Comps
+     starts). JS reads its rect to size the wash (syncArtistWash). */
+  .artist-banner, .artist-wash{
     --artist-fade:34px;
+    /* How far past the header's bottom edge the colour stays solid before
+       the fade begins. 0 started the fade right on the portrait's edge; a
+       few pixels under it reads as the band carrying on past the picture. */
+    --artist-fade-hold:12px;
+  }
+  .artist-banner{
     position:absolute; z-index:0; pointer-events:none;
-    /* Sits on the page's own padding box, so the band reaches both edges of
+    /* Sits on the page's own padding box, so the box reaches both edges of
        the content column instead of stopping at the gutters. */
     left:-44px; right:-44px; top:-20px; bottom:calc(-1 * var(--artist-fade));
-    opacity:0; transition:opacity .5s ease;
-    background:linear-gradient(to bottom,
-      rgb(var(--artist-tint) / .45) 0,
-      rgb(var(--artist-tint) / .45) calc(100% - var(--artist-fade)),
-      rgb(var(--artist-tint) / 0) 100%);
   }
-  .artist-banner.is-on{opacity:1;}
+  /* The wash: one flat band on a fixed layer behind the whole shell (the
+     sidebar, main and player all paint above it; main is transparent so the
+     colour shows through). z-index 0 on a fixed element before .app in the
+     DOM puts it under every positioned piece of the page. Its width is the
+     band's right edge (the content column's edge, leaving the scrollbar
+     gutter alone) and its height the band's bottom edge in viewport
+     coordinates, both written by syncArtistWash() on scroll and resize; the
+     top is always the window's top edge, so as the page scrolls the band
+     slides up and out exactly as an in-flow one would. */
+  .artist-wash{
+    position:fixed; left:0; top:0; width:0; height:0; z-index:0; pointer-events:none;
+    opacity:0; transition:opacity .5s ease;
+    /* --artist-tint is published on <html> by applyArtistBanner(); the
+       fallback is only for the first frame before the colour arrives. It is
+       deliberately not declared here: a value on the element itself would
+       shadow the inherited root one. */
+    background:linear-gradient(to bottom,
+      rgb(var(--artist-tint, 120 120 120) / .45) 0,
+      rgb(var(--artist-tint, 120 120 120) / .45) calc(100% - var(--artist-fade) + var(--artist-fade-hold)),
+      rgb(var(--artist-tint, 120 120 120) / 0) 100%);
+  }
+  .artist-wash.is-on{opacity:1;}
   /* Everything in the header paints above the wash. */
   .artist-head > :not(.artist-banner){position:relative; z-index:1;}
   /* Round here, unlike the tab's square plates: this one stands alone next to
@@ -1989,13 +2015,12 @@
     /* The header stacks here, so the note takes the full width of its own row
        rather than squeezing in beside the name. */
     .artist-bio{flex:1 1 100%; min-width:0; align-self:stretch; margin-left:0;}
-    /* The page's own padding is 18px here and the header stacks, so the band
+    /* The page's own padding is 18px here and the header stacks, so the box
        is re-anchored to that padding box; the fade stays matched to the gap
-       below the head (24 + 28 margins collapse to 28). */
-    .artist-banner{
-      --artist-fade:28px;
-      left:-18px; right:-18px; top:-16px;
-    }
+       below the head (24 + 28 margins collapse to 28). The wash is fixed to
+       the viewport, so it needs the same fade numbers as the box. */
+    .artist-banner, .artist-wash{--artist-fade:28px; --artist-fade-hold:8px;}
+    .artist-banner{left:-18px; right:-18px; top:-16px;}
     .artist-portrait{width:120px; height:120px;}
     .artist-portrait .home-card-avatar{font-size:2.6rem;}
     .artist-name{font-size:1.7rem;}
@@ -2230,6 +2255,11 @@
 </script>
 </head>
 <body>
+
+<!-- The artist page's colour wash. Outside .app and first in the body so it
+     paints behind the floating sidebar, the search pill and the content -
+     see .artist-wash. Only ever visible on an artist page. -->
+<div class="artist-wash" id="artistWash" aria-hidden="true"></div>
 
 <div class="app">
   <aside class="sidebar" id="sidebar">
@@ -4929,6 +4959,10 @@ function renderArtistPage(artistName){
   if (bioMore) {
     bioMore.addEventListener('click', () => openDescModal(`About ${artistName}`, description));
     layoutArtistBio(description);
+    // The bio can change the header's height (it stacks under the name on a
+    // phone), and the wash is sized from that height - re-measure once it has
+    // been cut to its teaser.
+    syncTopBarTint();
   }
 
   // What each card stands for, so its badge knows whether it's the one loaded.
@@ -5169,6 +5203,9 @@ window.addEventListener('resize', () => {
     // A different width means a different column count, so an artist block's
     // cut-off has to be re-counted.
     syncArtistSections();
+    // The artist wash is sized from the band's rect in viewport pixels, so a
+    // new window width means a new width and bottom for it.
+    syncTopBarTint();
   }, 100);
 });
 
@@ -5364,7 +5401,7 @@ let artistBioRelayout = 0;
 function scheduleArtistBioLayout(){
   if (!el('artistBioText')) return;
   clearTimeout(artistBioRelayout);
-  artistBioRelayout = setTimeout(() => layoutArtistBio(), 120);
+  artistBioRelayout = setTimeout(() => { layoutArtistBio(); scheduleTopBarTintSync(); }, 120);
 }
 window.addEventListener('resize', scheduleArtistBioLayout);
 if (document.fonts && document.fonts.ready) {
@@ -5590,6 +5627,35 @@ function applyArtistBanner(headEl, artistName){
   });
 }
 
+/* The artist wash (see .artist-wash): a fixed layer behind the shell, sized
+   from the in-flow .artist-banner box. Its top is always the window's top
+   edge; its height is where the band's bottom edge currently sits in the
+   viewport, so the colour scrolls away with the page. Past the band's bottom
+   there is nothing to paint and the layer switches off. */
+function syncArtistWash(){
+  const wash = el('artistWash');
+  if (!wash) return;
+  const band = document.querySelector('.artist-head .artist-banner');
+  if (!band || !band.classList.contains('is-on')) {
+    // Freeze the colour the wash is showing before the root tint is cleared,
+    // otherwise the fade-out would fall back to the default grey.
+    if (wash.classList.contains('is-on')) {
+      const cur = getComputedStyle(wash).getPropertyValue('--artist-tint').trim();
+      if (cur) wash.style.setProperty('--artist-tint', cur);
+    }
+    wash.classList.remove('is-on');
+    return;
+  }
+  // Back to inheriting the root tint, which follows whichever artist is open.
+  wash.style.removeProperty('--artist-tint');
+  const r = band.getBoundingClientRect();
+  const h = Math.max(0, Math.round(r.bottom));
+  if (h <= 0) { wash.classList.remove('is-on'); return; }
+  wash.style.width = Math.round(r.right) + 'px';
+  wash.style.height = h + 'px';
+  wash.classList.add('is-on');
+}
+
 /* The sticky top bar on an artist page: it takes the artist's own colour while
    their banner is still behind it, then hands back to the usual blur once the
    band has scrolled past. Everything is read from the DOM - the band's own
@@ -5598,6 +5664,9 @@ function applyArtistBanner(headEl, artistName){
 function syncTopBarTint(){
   const wrap = document.querySelector('.search-bar-wrap');
   if (!wrap) return;
+  // Before the root tint is cleared, so the wash can hold on to its colour
+  // for the fade-out.
+  syncArtistWash();
   const band = document.querySelector('.artist-head .artist-banner');
   if (!band || !band.classList.contains('is-on')) {
     wrap.classList.remove('artist-tinted');
