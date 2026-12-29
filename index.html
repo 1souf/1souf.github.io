@@ -11,11 +11,23 @@
 <style>
   :root{
     --player-h:84px;     /* height of the fixed player bar */
-    --player-gap:20px;   /* breathing room left between the page's last content and the player bar */
+    /* Breathing room between the page's last content and the player bar.
+       The bar floats --shell-gap above the window edge now, so this has to
+       clear that gap plus the same ~20px of air the docked bar left. */
+    --player-gap:32px;
     /* Width of the docked panel. Everything that has to line up with its right
        edge reads this - the panel, the player bar's left edge, the off-canvas
        drawer's parked position - so the three can't drift apart. */
     --sidebar-w:210px;
+    /* Floating shell: every chrome surface (sidebar, top bar, player bar,
+       queue panel) is its own rounded rectangle sitting --shell-gap in from
+       the window edge and from each other, on top of the --shell backdrop.
+       The gaps are what make the panels read as separate panes instead of
+       one edge-to-edge frame. */
+    --shell-gap:12px;
+    --panel-radius:20px;
+    --panel-border:rgba(255,255,255,.07);
+    --panel-shadow:0 14px 34px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.3);
     /* How long a surface takes to fade to a new album theme. Lives here
        rather than only in the JS-injected rule below so that surfaces which
        own their own transition (the mobile drawer) can reuse the same value
@@ -27,6 +39,15 @@
     --bg-elevated-rgb:27,27,27;   /* --bg-elevated as a triplet, for translucent surfaces */
     --sidebar:#0c0c0c;
     --sidebar-rgb:12,12,12;
+    /* The two shell tones. --shell is the canvas the floating panels sit on
+       (a touch darker than --bg so the panels lift off it), --panel is the
+       surface those panels are painted in. Both are in THEME_VARS and are
+       derived per album in __deriveThemeFromHex, so the whole frame tints
+       with the album like everything else. */
+    --shell:#0b0b0b;
+    --shell-rgb:11,11,11;
+    --panel:#181818;
+    --panel-rgb:24,24,24;
     --paper:#f2f2f2;
     --text:#f2f2f2;
     --text-dim:#969696;
@@ -43,7 +64,7 @@
   *{box-sizing:border-box;}
   html,body{height:100%;}
   body{
-    margin:0; background:var(--bg); color:var(--text);
+    margin:0; background:var(--shell); color:var(--text);
     font-family:var(--mono); font-weight:600; -webkit-font-smoothing:antialiased;
   }
   html{scrollbar-color:var(--border-light) transparent;}
@@ -57,9 +78,19 @@
   .app{display:flex; height:100vh; height:100dvh; overflow:hidden;}
 
   /* ---------- sidebar / tab list ---------- */
+  /* Floating panel: inset from the window on every side it touches, rounded,
+     with its own hairline edge and shadow so it reads as a pane sitting over
+     the --shell backdrop rather than a full-height column welded to the
+     content. The margin is the gap; the player bar's left edge lines up with
+     the panel's right edge via --sidebar-w + 2 * --shell-gap. */
   .sidebar{
-    position:relative; width:var(--sidebar-w); flex-shrink:0; background:var(--sidebar);
-    border-right:1px solid var(--border); display:flex; flex-direction:column;
+    position:relative; width:var(--sidebar-w); flex-shrink:0;
+    margin:var(--shell-gap) 0 var(--shell-gap) var(--shell-gap);
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:var(--panel-radius);
+    box-shadow:var(--panel-shadow);
+    display:flex; flex-direction:column; overflow:hidden;
     /* width/left are the collapse/expand and the drawer slide. The three
        colour properties are restated because the album-theme script injects
        its own `transition: background-color, color, border-color` rule for
@@ -147,8 +178,11 @@
     transition:color .15s ease, background .15s ease;
   }
   .nav-item svg{width:20px; height:20px; flex:none; display:block;}
-  .nav-item:hover{color:var(--text); background:var(--bg-elevated);}
-  .nav-item.active{color:var(--text); background:var(--bg-elevated);}
+  /* Hover/active pills are a white wash rather than --bg-elevated: the panel
+     itself already sits at the elevated tone, so a tone-on-tone pill would
+     vanish into the surface. */
+  .nav-item:hover{color:var(--text); background:rgba(255,255,255,.06);}
+  .nav-item.active{color:var(--text); background:rgba(255,255,255,.09);}
   /* The active tab's glyph stays pure white, like the old section labels -
      it never picks up the album theme's accent. */
   .nav-item.active svg{color:var(--stamp-fixed);}
@@ -173,7 +207,7 @@
      on and its own row is out of sight, so the toggle wears the same pill the
      active row would have worn - and drops it the instant the drawer opens,
      because then the real row is right there doing that job. */
-  .nav-group-toggle.has-active{color:var(--text); background:var(--bg-elevated);}
+  .nav-group-toggle.has-active{color:var(--text); background:rgba(255,255,255,.09);}
   /* Matches `.nav-item.active svg`: on the pill the glyph goes pure white with
      the label rather than staying grey. */
   .nav-group-toggle.has-active .nav-glyph{color:var(--stamp-fixed);}
@@ -241,10 +275,18 @@
 
   /* ---------- main / case file ---------- */
   .main{flex:1; overflow-y:auto; position:relative;}
+  /* Phone-only top pill. Floats like the other chrome: inset, rounded, its
+     own surface, pinned --shell-gap from the top while the page scrolls. */
   .menu-btn{
-    display:none; width:100%; text-align:left; background:var(--bg); color:var(--text);
-    border:none; border-bottom:1px solid var(--border); padding:14px 18px;
-    font-family:var(--mono); font-size:.8rem; cursor:pointer; position:sticky; top:0; z-index:15;
+    display:none; width:calc(100% - var(--shell-gap) * 2); text-align:left;
+    margin:var(--shell-gap) var(--shell-gap) 0;
+    background:rgba(var(--panel-rgb),.86); color:var(--text);
+    -webkit-backdrop-filter:blur(22px); backdrop-filter:blur(22px);
+    border:1px solid var(--panel-border); border-radius:16px;
+    box-shadow:var(--panel-shadow);
+    padding:12px 16px;
+    font-family:var(--mono); font-size:.8rem; cursor:pointer;
+    position:sticky; top:var(--shell-gap); z-index:15;
   }
   .demo-banner{
     background:var(--hazard); color:#111111; font-size:.74rem; padding:9px 18px;
@@ -253,14 +295,21 @@
   .demo-banner b{text-transform:uppercase; letter-spacing:.04em;}
 
   /* ---------- search bar ---------- */
+  /* The top bar is the second floating panel: inset from the window and from
+     the sidebar, rounded, on the same translucent panel surface as the rest.
+     It stays sticky so it hovers over the content as it scrolls beneath. */
   .search-bar-wrap{
-    position:sticky; top:0; z-index:15;
+    position:sticky; top:var(--shell-gap); z-index:15;
     display:flex; justify-content:center;
-    background:linear-gradient(to bottom, rgba(var(--bg-rgb),1) 0%, rgba(var(--bg-rgb),.8) 65%, rgba(var(--bg-rgb),.72) 100%);
-    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
-    border-bottom:1px solid var(--border);
-    padding:14px 18px;
-    transition:border-bottom-color .3s ease;
+    margin:var(--shell-gap) var(--shell-gap) 0;
+    background:rgba(var(--panel-rgb),.86);
+    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border:1px solid var(--panel-border);
+    border-radius:var(--panel-radius);
+    box-shadow:var(--panel-shadow);
+    padding:12px 14px;
+    transition:background-color var(--theme-transition) ease,
+               border-color .3s ease;
   }
   /* On an artist page the bar wears the artist's own colour while their banner
      is still behind it, so the band reads as running up behind the bar rather
@@ -272,15 +321,14 @@
      --artist-tint is published on <html> by applyArtistBanner(). */
   .search-bar-wrap::before{
     content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    border-radius:inherit;
     background:rgb(var(--artist-tint, 120 120 120) / .45);
     opacity:0; transition:opacity .3s ease;
   }
   .search-bar-wrap.artist-tinted::before{opacity:1;}
-  /* There's no line across the middle of the band, so the bar's border takes
-     the tint as well. Transparent would not do: a transparent border shows the
-     page behind the bar, not the band below it, which reads as a thin dark
-     seam right where the two colours meet. */
-  .search-bar-wrap.artist-tinted{border-bottom-color:rgb(var(--artist-tint, 120 120 120) / .45);}
+  /* The tint reaches the panel's own edge as well, so the rounded outline
+     changes with the fill instead of staying neutral grey. */
+  .search-bar-wrap.artist-tinted{border-color:rgb(var(--artist-tint, 120 120 120) / .5);}
   /* Everything sitting on the tinted band wears the artist's colour too - the
      search box and the trail were the only things left in the neutral theme
      greys, which made them read as stickers dropped on the band.
@@ -309,9 +357,10 @@
      Absolutely positioned so the search keeps sitting dead centre of the
      column: the trail only ever occupies the space that was already empty
      either side of the 440px bar, and truncates rather than shoving the bar
-     off-centre. Lines up with the page's own 44px gutter. */
+     off-centre. Sits 22px in from the panel's edge - its 14px padding plus
+     8px, so it clears the rounded corner. */
   .crumbs{
-    position:absolute; left:44px; top:50%; transform:translateY(-50%);
+    position:absolute; left:22px; top:50%; transform:translateY(-50%);
     display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden;
     /* Half the row, minus half the search bar, minus this left inset and an
        8px gap: the trail can grow right up to the bar but never over it. */
@@ -349,7 +398,9 @@
   .search-bar{
     position:relative;
     display:flex; align-items:center; gap:10px; width:100%; max-width:440px;
-    background:var(--bg-elevated); border:1px solid var(--border-light); border-radius:5px;
+    /* Recessed field inside the floating bar: darker than the panel so it
+       reads as an input sitting in the pane, not a second card on top of it. */
+    background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.07); border-radius:12px;
     padding:9px 12px; transition:background-color .3s ease, border-color .15s ease;
   }
   .search-bar:focus-within{border-color:var(--stamp-fixed);}
@@ -376,9 +427,9 @@
      the header a few pixels. */
   @media (min-width:821px) and (hover:hover) and (max-width:1200px){
     .search-bar-wrap{flex-direction:column; align-items:stretch; gap:8px;}
-    /* 26px of extra inset on top of the wrap's own 18px padding, so the trail
-       still lines up with the page's 44px gutter. */
-    .crumbs{position:static; transform:none; left:auto; max-width:none; order:-1; padding-left:26px;}
+    /* On its own line the trail starts at the panel's padding edge (plus 2px
+       to line its glyph up with the search field's border). */
+    .crumbs{position:static; transform:none; left:auto; max-width:none; order:-1; padding-left:2px;}
     .search-bar{max-width:440px; width:100%; margin:0 auto;}
   }
 
@@ -386,8 +437,8 @@
     display:none;
     position:absolute; top:calc(100% + 8px); left:0; right:0;
     max-height:35vh; overflow-y:auto; overscroll-behavior:contain;
-    background:var(--bg-elevated); border:1px solid var(--border-light); border-radius:6px;
-    box-shadow:0 10px 30px rgba(0,0,0,.5);
+    background:var(--panel); border:1px solid var(--panel-border); border-radius:14px;
+    box-shadow:0 14px 34px rgba(0,0,0,.5);
     z-index:25;
   }
   .search-results.open{display:block;}
@@ -1127,10 +1178,15 @@
 
   /* ---------- player ---------- */
   .player{
-    position:fixed; left:var(--sidebar-w); right:0; bottom:0; height:var(--player-h);
-    background:linear-gradient(to top, rgba(var(--sidebar-rgb),1) 0%, rgba(var(--sidebar-rgb),.8) 65%, rgba(var(--sidebar-rgb),.72) 100%);
-    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
-    border-top:1px solid var(--border);
+    /* Floating pill above the bottom edge, aligned with the sidebar's right
+       edge (its margin plus the panel's own gap) and the window's right gap. */
+    position:fixed; left:calc(var(--sidebar-w) + var(--shell-gap) * 2);
+    right:calc(var(--shell-gap) + var(--scrollbar-w, 0px)); bottom:var(--shell-gap); height:var(--player-h);
+    background:rgba(var(--panel-rgb),.88);
+    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border:1px solid var(--panel-border);
+    border-radius:var(--panel-radius);
+    box-shadow:var(--panel-shadow);
     /* Above the queue backdrop/drawer (70/71) so the playback menu that
        opens out of the bar isn't dimmed or covered by them. The drawer
        stops at --queue-bottom, so the bar itself never overlaps it. */
@@ -1148,7 +1204,7 @@
                 color var(--theme-transition) ease,
                 border-color var(--theme-transition) ease;
   }
-  html.sb-collapsed .player{left:64px;}
+  html.sb-collapsed .player{left:calc(64px + var(--shell-gap) * 2);}
   .player-left{display:flex; align-items:center; gap:16px; width:var(--player-side-w); flex-shrink:0; overflow:hidden;}
   .player-track{display:flex; align-items:center; gap:12px; min-width:0; overflow:hidden;}
   .player-cover{width:56px; height:56px; background:var(--bg-elevated); flex-shrink:0; object-fit:cover; border-radius:6px; cursor:pointer;}
@@ -1291,9 +1347,9 @@
      of staying a fixed width. */
   #volume{width:96px; flex:none;}
   .toast{
-    position:fixed; bottom:96px; left:50%; transform:translateX(-50%);
+    position:fixed; bottom:calc(var(--shell-gap) + var(--player-h) + 16px); left:50%; transform:translateX(-50%);
     background:var(--paper); color:#111111; font-size:.78rem; padding:10px 18px;
-    border:1px solid var(--border-light); z-index:60; opacity:0; pointer-events:none;
+    border:1px solid var(--border-light); border-radius:12px; z-index:60; opacity:0; pointer-events:none;
     transition:opacity .2s ease;
   }
   .toast.show{opacity:1;}
@@ -1628,8 +1684,8 @@
   .fx-menu{
     display:none; position:absolute; right:-4px; bottom:calc(100% + 12px);
     width:212px; padding:11px 12px 13px;
-    background:var(--bg-elevated); border:1px solid var(--border-light); border-radius:4px;
-    box-shadow:0 8px 22px rgba(0,0,0,.45); z-index:25;
+    background:var(--panel); border:1px solid var(--panel-border); border-radius:14px;
+    box-shadow:0 14px 34px rgba(0,0,0,.5); z-index:25;
   }
   .fx-menu.open{display:block;}
   /* Keeps the button lit while its menu is open, the same way a hover does. */
@@ -1664,7 +1720,7 @@
     border-radius:8px; background:var(--stamp-fixed); color:#111111;
     font-size:.58rem; font-weight:800; line-height:15px; text-align:center;
     font-variant-numeric:tabular-nums;
-    box-shadow:0 0 0 2px var(--sidebar);
+    box-shadow:0 0 0 2px var(--panel);
   }
   #queueBtn.has-queue .queue-badge{display:block;}
 
@@ -1673,14 +1729,17 @@
      they start below the top bar, stop above the player bar, and don't
      reach left under the sidebar, so all three stay clear (and usable)
      while the queue is open. The three --queue-* offsets are measured at
-     open time — see updateQueueBounds(). */
+     open time — see updateQueueBounds(). The shell gap is added in CSS so
+     the dimmer and the drawer both float clear of the panels they sit
+     between, with the same rounded corners as the rest of the chrome. */
   .queue-backdrop{
     position:fixed; z-index:70;
-    top:var(--queue-top, 0px);
-    right:0;
-    bottom:var(--queue-bottom, 0px);
-    left:var(--queue-left, 0px);
-    background:rgba(0,0,0,.6);
+    top:calc(var(--queue-top, 0px) + var(--shell-gap));
+    right:calc(var(--shell-gap) + var(--scrollbar-w, 0px));
+    bottom:calc(var(--queue-bottom, 0px) + var(--shell-gap));
+    left:calc(var(--queue-left, 0px) + var(--shell-gap));
+    background:rgba(0,0,0,.55);
+    border-radius:var(--panel-radius);
     opacity:0; pointer-events:none;
     transition:opacity .22s ease;
   }
@@ -1688,20 +1747,21 @@
 
   .queue-drawer{
     position:fixed; z-index:71;
-    top:var(--queue-top, 0px);
-    right:0;
-    bottom:var(--queue-bottom, 0px);
-    width:380px; max-width:88vw;
-    /* Same treatment as the search bar and player bar: the surface fades
-       from fully opaque at the window edge to ~72% toward the content, and
-       whatever is behind it is blurred, so the drawer reads as glass rather
-       than a solid slab. */
-    background:linear-gradient(to left, rgba(var(--bg-elevated-rgb),1) 0%, rgba(var(--bg-elevated-rgb),.8) 65%, rgba(var(--bg-elevated-rgb),.72) 100%);
-    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
-    border-left:1px solid var(--border-light);
-    display:flex; flex-direction:column;
-    transform:translateX(100%);
-    box-shadow:none;
+    top:calc(var(--queue-top, 0px) + var(--shell-gap));
+    right:calc(var(--shell-gap) + var(--scrollbar-w, 0px));
+    bottom:calc(var(--queue-bottom, 0px) + var(--shell-gap));
+    width:380px;
+    max-width:calc(100vw - var(--queue-left, 0px) - var(--shell-gap) * 2 - var(--scrollbar-w, 0px));
+    /* Same glass treatment as the top bar and player bar: translucent panel
+       surface over a blur, with its own hairline edge, radius and shadow so
+       it reads as a fourth floating pane. */
+    background:rgba(var(--panel-rgb),.92);
+    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border:1px solid var(--panel-border);
+    border-radius:var(--panel-radius);
+    box-shadow:var(--panel-shadow);
+    display:flex; flex-direction:column; overflow:hidden;
+    transform:translateX(calc(100% + var(--shell-gap) + 8px));
     visibility:hidden;
     /* visibility flips to hidden only AFTER the slide-out ends (delay =
        the transform duration). Opening still shows it instantly because
@@ -1709,16 +1769,17 @@
     transition:
       transform .26s cubic-bezier(.25,.85,.35,1),
       box-shadow .26s ease,
+      background-color var(--theme-transition) ease,
       visibility 0s linear .26s;
   }
   .queue-drawer.open{
     transform:translateX(0);
-    box-shadow:-14px 0 34px rgba(0,0,0,.45);
     visibility:visible;
     /* on open, drop the delay so the drawer is visible immediately */
     transition:
       transform .26s cubic-bezier(.25,.85,.35,1),
       box-shadow .26s ease,
+      background-color var(--theme-transition) ease,
       visibility 0s linear 0s;
   }
 
@@ -1837,7 +1898,14 @@
        rule's list carries a width transition this layout never uses, and
        `left` runs on a different curve on the drawer. */
     .app > .sidebar{
-      position:fixed; left:calc(-1 * var(--sidebar-w)); top:0; bottom:0;
+      position:fixed;
+      left:calc(-1 * (var(--sidebar-w) + var(--shell-gap) * 2));
+      top:var(--shell-gap); bottom:var(--shell-gap);
+      margin:0 0 0 var(--shell-gap);
+      /* Above the floating player bar (72): the drawer is a modal pane on a
+         phone, and the player would otherwise cover its bottom rows. The
+         backdrop climbs with it so the player dims along with the page. */
+      z-index:75;
       transition: left .22s cubic-bezier(.25,.85,.35,1),
                   background-color var(--theme-transition) ease,
                   color var(--theme-transition) ease,
@@ -1857,17 +1925,17 @@
       overflow:visible; clip-path:none; white-space:normal; border:0;
     }
     html.sb-collapsed .sidebar-close svg{transform:none;}
-    .sidebar-backdrop{display:block;}
+    .sidebar-backdrop{display:block; z-index:74;}
     .sidebar-backdrop.open{opacity:1; pointer-events:auto;}
     .menu-btn{display:block;}
-    .player{left:0;}
+    .player{left:var(--shell-gap);}
     /* The bar only follows a *docked* panel. A phone can still carry the
        collapsed flag in storage from a desktop visit, and the rail rules are
        all undone here - so the bar has to go back to the full width too. */
-    html.sb-collapsed .player{left:0;}
-    .search-bar-wrap{position:static; padding:12px 18px; flex-direction:column; align-items:stretch; gap:9px;}
+    html.sb-collapsed .player{left:var(--shell-gap);}
+    .search-bar-wrap{position:static; margin:8px var(--shell-gap) 0; padding:12px 14px; flex-direction:column; align-items:stretch; gap:9px;}
     /* No empty space either side of a full-width search bar to sit in, so the
-       trail takes its own line above it - and lines up with the 18px gutter. */
+       trail takes its own line above it, flush with the panel's padding. */
     .crumbs{position:static; transform:none; left:auto; max-width:100%; order:-1; font-size:.8rem;}
     /* These are the only way back up a level on a phone, and at 14px tall the
        text alone is a fiddly target. Pad the box out to ~26px and pull the same
@@ -1928,7 +1996,7 @@
     .player{--player-side-w:150px;}
     .player-links{display:none;}
     #volume{display:none;}
-    .queue-drawer{width:100%; max-width:calc(100vw - var(--queue-left, 0px));}
+    .queue-drawer{width:100%; max-width:calc(100vw - var(--queue-left, 0px) - var(--shell-gap) * 2 - var(--scrollbar-w, 0px));}
   }
 
   /* There used to be a 821-839px band here that dropped the release, credit
@@ -1957,8 +2025,9 @@
     :root{--player-h:164px;}
     .player{
       flex-wrap:wrap; align-content:center; align-items:center;
-      gap:0; height:calc(var(--player-h) + env(safe-area-inset-bottom, 0px));
-      padding:8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+      gap:0; height:var(--player-h);
+      bottom:calc(var(--shell-gap) + env(safe-area-inset-bottom, 0px));
+      padding:8px 14px;
     }
     /* 100% basis, not 0: with a 0 basis this column contributes nothing to
        the line's hypothetical width, so .player-center's own 100% basis fit
@@ -2042,19 +2111,10 @@
        scrolls underneath, so without it the album's ☆/Download/⋯ pills read
        straight through the player bar. Nearly-opaque stops cost far less
        than the blur did and look the same. */
-    .player, .queue-drawer{backdrop-filter:none; -webkit-backdrop-filter:none;}
-    .player{
-      background:linear-gradient(to top,
-        rgba(var(--sidebar-rgb),1) 0%,
-        rgba(var(--sidebar-rgb),.98) 65%,
-        rgba(var(--sidebar-rgb),.96) 100%);
-    }
-    .queue-drawer{
-      background:linear-gradient(to left,
-        rgba(var(--bg-elevated-rgb),1) 0%,
-        rgba(var(--bg-elevated-rgb),.98) 65%,
-        rgba(var(--bg-elevated-rgb),.96) 100%);
-    }
+    .player, .queue-drawer, .search-bar-wrap, .menu-btn{backdrop-filter:none; -webkit-backdrop-filter:none;}
+    .player{background:rgba(var(--panel-rgb),.97);}
+    .queue-drawer{background:rgba(var(--panel-rgb),.98);}
+    .search-bar-wrap, .menu-btn{background:rgba(var(--panel-rgb),.97);}
   }
 
   /* ---------- release-day balloons (easter egg) ----------
@@ -5032,9 +5092,9 @@ function sizeHomeRows(){
   // --player-h is the number to reserve because it is what .home's own
   // padding-bottom already sets aside for the bar. The two have to agree, or
   // the last shelf ends up either under the bar or short of it.
-  const reserve = parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--player-h')
-  ) || 0;
+  const rootStyle = getComputedStyle(document.documentElement);
+  const reserve = (parseFloat(rootStyle.getPropertyValue('--player-h')) || 0)
+                + (parseFloat(rootStyle.getPropertyValue('--shell-gap')) || 0);
   // The first shelf is the first thing on the page now that the tiles are
   // gone, so artTop is simply where the content starts and there is nothing to
   // reserve above it: cut is where the page stops, once the bar has taken its
@@ -8308,6 +8368,24 @@ const queueDrawer = el('queueDrawer');
 const queueBackdrop = el('queueBackdrop');
 const queueListEl = el('queueList');
 
+// The floating player bar and queue panel are fixed to the window, but the
+// top bar lives inside .main and therefore ends at the scroll column's content
+// edge. When .main has a classic scrollbar that edge sits a scrollbar-width
+// left of the window edge, so publish that gutter as --scrollbar-w and let the
+// fixed panels stop at the same x. ResizeObserver on .main fires when the
+// scrollbar appears or disappears, because its content box changes width.
+(function syncMainScrollbarGutter(){
+  const mainEl = document.querySelector('.main');
+  if (!mainEl) return;
+  const publish = () => {
+    const w = Math.max(0, mainEl.offsetWidth - mainEl.clientWidth);
+    document.documentElement.style.setProperty('--scrollbar-w', `${w}px`);
+  };
+  publish();
+  if (window.ResizeObserver) new ResizeObserver(publish).observe(mainEl);
+  window.addEventListener('resize', publish);
+})();
+
 // The drawer and its dimming layer are confined to the content area —
 // below the top bar, above the player bar, right of the sidebar — so none
 // of those three get covered. Measured rather than hard-coded: the top
@@ -9518,7 +9596,7 @@ function positionLinkMenuAt(menu, x, y){
 const THEME_VARS = [
   '--bg', '--bg-elevated', '--sidebar', '--border', '--border-light',
   '--stamp', '--stamp-dim', '--text', '--text-dim', '--bg-rgb', '--sidebar-rgb',
-  '--bg-elevated-rgb', '--active-line'
+  '--bg-elevated-rgb', '--active-line', '--shell', '--shell-rgb', '--panel', '--panel-rgb'
 ];
 
 function __hexToRgb(hex){
@@ -9587,6 +9665,12 @@ function __deriveThemeFromHex(hex){
   const bgL         = clamp01(0.055 + L * 0.10);
   const bgElevatedL = clamp01(0.085 + L * 0.10);
   const sidebarL    = clamp01(0.040 + L * 0.09);
+  // Floating shell: the canvas the panels sit on runs a hair darker than
+  // --sidebar, and the panels themselves a hair above --bg-elevated, so the
+  // frame keeps the same layering (canvas < bg < panel < elevated) on every
+  // album colour.
+  const shellL      = clamp01(0.030 + L * 0.085);
+  const panelL      = clamp01(0.080 + L * 0.105);
 
   // Tint strength: how much of the album's hue bleeds into the dark
   // surfaces. Kept low-ish so the UI reads as "dark with a red cast"
@@ -9600,6 +9684,8 @@ function __deriveThemeFromHex(hex){
   const bg         = __hslToHex(H, bgS,         bgL);
   const bgElevated = __hslToHex(H, bgElevatedS, bgElevatedL);
   const sidebar    = __hslToHex(H, sidebarS,    sidebarL);
+  const shell      = __hslToHex(H, sidebarS,    shellL);
+  const panel      = __hslToHex(H, bgElevatedS, panelL);
 
   const border     = __hslToHex(H, tint * 0.25, clamp01(bgElevatedL + 0.06));
   const borderLite = __hslToHex(H, tint * 0.30, clamp01(bgElevatedL + 0.13));
@@ -9628,7 +9714,11 @@ function __deriveThemeFromHex(hex){
     '--text': text,
     '--text-dim': textDim,
     '--bg-rgb': __hexToRgbTriplet(bg),
-    '--sidebar-rgb': __hexToRgbTriplet(sidebar)
+    '--sidebar-rgb': __hexToRgbTriplet(sidebar),
+    '--shell': shell,
+    '--shell-rgb': __hexToRgbTriplet(shell),
+    '--panel': panel,
+    '--panel-rgb': __hexToRgbTriplet(panel)
   };
 }
 
