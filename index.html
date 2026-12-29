@@ -101,7 +101,10 @@
                 background-color var(--theme-transition) ease,
                 color var(--theme-transition) ease,
                 border-color var(--theme-transition) ease;
-    z-index:40;
+    /* Above the queue dimmer (76) like the player bar and the search pill, so
+       the panel stays lit and usable while the queue is open; under the
+       drawer (79). */
+    z-index:78;
   }
   /* Dims the page behind the off-canvas drawer so there is always somewhere
      to tap that gets you back out of it. Desktop never shows it. */
@@ -321,7 +324,10 @@
      does not live inside leaves the list in the normal stacking order, where
      z-index 25 already puts it above the page. */
   .search-bar-wrap{
-    position:sticky; top:var(--shell-gap); z-index:15;
+    /* z-index 78: the same chrome layer as the sidebar and the player bar -
+       above the queue dimmer (76) so the field and its results stay lit and
+       usable while the queue is open, below the queue drawer (79). */
+    position:sticky; top:var(--shell-gap); z-index:78;
     width:min(500px, calc(100% - var(--shell-gap) * 2));
     margin:var(--shell-gap) auto 0;
     border:1px solid var(--panel-border);
@@ -1162,10 +1168,11 @@
        than rounded corners. */
     border-radius:999px;
     box-shadow:var(--panel-shadow);
-    /* Above the queue backdrop/drawer (70/71) so the playback menu that
-       opens out of the bar isn't dimmed or covered by them. The drawer
-       stops at --queue-bottom, so the bar itself never overlaps it. */
-    display:flex; align-items:center; padding:0 18px; gap:26px; z-index:72;
+    /* Above the queue dimmer (76) so the bar stays lit and usable while the
+       queue is open - its playback menu lives inside this stacking context
+       and would otherwise be dimmed with it - but under the drawer (79).
+       The drawer stops at --queue-bottom, so the bar never overlaps it. */
+    display:flex; align-items:center; padding:0 18px; gap:26px; z-index:78;
     /* The transport column is the seek row's own width; the two side columns
        split whatever is left of the capsule equally, so the controls always
        land on the bar's exact centre instead of drifting with the length of
@@ -1714,28 +1721,32 @@
   #queueBtn.has-queue .queue-badge{display:block;}
 
   /* ---------- queue drawer ---------- */
-  /* Both the dimming layer and the drawer stay inside the content area:
-     they start below the top bar, stop above the player bar, and don't
-     reach left under the sidebar, so all three stay clear (and usable)
-     while the queue is open. The three --queue-* offsets are measured at
-     open time — see updateQueueBounds(). The shell gap is added in CSS so
-     the dimmer and the drawer both float clear of the panels they sit
-     between, with the same rounded corners as the rest of the chrome. */
+  /* The dimming layer covers the whole window (inset:0) so opening the queue
+     reads as one layer over the page instead of a dark rectangle floating in
+     the middle of it - but it sits UNDER the three floating panes of chrome:
+     sidebar, search pill and player bar are all z-index 78, above the dimmer
+     (76) and below the drawer (79). That keeps them lit and clickable while
+     the queue is open, and keeps their own popups (search results, the
+     playback menu) crisp instead of dimmed. The content area and the shell
+     gutters are under the dimmer, so clicking anywhere there closes the
+     queue. The dialogs (80/81) and the cover viewer (200) still open on top
+     of everything.
+     The drawer itself stays inside the content area: it starts below the top
+     bar, stops above the player bar and doesn't reach left under the
+     sidebar. The three --queue-* offsets are measured at open time — see
+     updateQueueBounds(). The shell gap is added in CSS so the drawer floats
+     clear of the panels it sits between, with the same rounded corners as
+     the rest of the chrome. */
   .queue-backdrop{
-    position:fixed; z-index:70;
-    top:calc(var(--queue-top, 0px) + var(--shell-gap));
-    right:calc(var(--shell-gap) + var(--scrollbar-w, 0px));
-    bottom:calc(var(--queue-bottom, 0px) + var(--shell-gap));
-    left:calc(var(--queue-left, 0px) + var(--shell-gap));
+    position:fixed; inset:0; z-index:76;
     background:rgba(0,0,0,.55);
-    border-radius:var(--panel-radius);
     opacity:0; pointer-events:none;
     transition:opacity .22s ease;
   }
   .queue-backdrop.open{opacity:1; pointer-events:auto;}
 
   .queue-drawer{
-    position:fixed; z-index:71;
+    position:fixed; z-index:79;
     top:calc(var(--queue-top, 0px) + var(--shell-gap));
     right:calc(var(--shell-gap) + var(--scrollbar-w, 0px));
     bottom:calc(var(--queue-bottom, 0px) + var(--shell-gap));
@@ -8357,12 +8368,13 @@ const queueListEl = el('queueList');
   window.addEventListener('resize', publish);
 })();
 
-// The drawer and its dimming layer are confined to the content area —
-// below the top bar, above the player bar, right of the sidebar — so none
-// of those three get covered. Measured rather than hard-coded: the top
+// The drawer is confined to the content area — below the top bar, above the
+// player bar, right of the sidebar — so it floats as a pane instead of
+// running edge to edge. (The dimming layer behind it is full-window; only
+// the drawer reads these offsets.) Measured rather than hard-coded: the top
 // bar's height isn't fixed, the sidebar's width changes on mobile, and the
 // player bar doesn't exist until something has been played. Written onto
-// :root so both the drawer and the backdrop pick the values up from CSS.
+// :root so the drawer picks the values up from CSS.
 function updateQueueBounds(){
   const root = document.documentElement;
   const searchWrap = document.querySelector('.search-bar-wrap');
