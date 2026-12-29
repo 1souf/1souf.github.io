@@ -26,6 +26,12 @@
        one edge-to-edge frame. */
     --shell-gap:12px;
     --panel-radius:20px;
+    /* Width of the queue drawer: a full-height pane docked on the right, the
+       mirror of the sidebar. 300px - down from the 380px it used to be, but
+       not so thin that track titles get chopped. The bar never moves for it:
+       the drawer stops 12px above the bar instead (see body.has-player
+       .queue-drawer). */
+    --queue-w:300px;
     --panel-border:rgba(255,255,255,.07);
     --panel-shadow:0 14px 34px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.3);
     /* How long a surface takes to fade to a new album theme. Lives here
@@ -1725,18 +1731,23 @@
      reads as one layer over the page instead of a dark rectangle floating in
      the middle of it - but it sits UNDER the three floating panes of chrome:
      sidebar, search pill and player bar are all z-index 78, above the dimmer
-     (76) and below the drawer (79). That keeps them lit and clickable while
-     the queue is open, and keeps their own popups (search results, the
-     playback menu) crisp instead of dimmed. The content area and the shell
-     gutters are under the dimmer, so clicking anywhere there closes the
-     queue. The dialogs (80/81) and the cover viewer (200) still open on top
-     of everything.
-     The drawer itself stays inside the content area: it starts below the top
-     bar, stops above the player bar and doesn't reach left under the
-     sidebar. The three --queue-* offsets are measured at open time — see
-     updateQueueBounds(). The shell gap is added in CSS so the drawer floats
-     clear of the panels it sits between, with the same rounded corners as
-     the rest of the chrome. */
+     (76). That keeps them lit and clickable while the queue is open, and
+     keeps their own popups (search results, the playback menu) crisp instead
+     of dimmed. The content area and the shell gutters are under the dimmer,
+     so clicking anywhere there closes the queue. The dialogs (80/81) and the
+     cover viewer (200) still open on top of everything.
+     The drawer itself is a full-height pane docked on the right, the mirror
+     of the sidebar: the same --shell-gap margins on all four sides, the same
+     radius, hairline and shadow. It is --queue-w wide (300px, down from
+     380px). It sits at z-index 77 - above the dimmer but UNDER the player
+     bar (78) - so on a wide window (>= ~1915px, where the bar's 1024px
+     capsule stops short of the drawer) the two never touch, and on a
+     narrower one the bar floats in front of the drawer's bottom corner
+     instead of the drawer cutting the bar's controls off. The bar never
+     moves for the queue; .queue-list gets enough bottom padding to scroll
+     its last row clear of the bar.
+     --queue-left is measured at open time (see updateQueueBounds) and only
+     caps the width, so the drawer can never reach across the docked sidebar. */
   .queue-backdrop{
     position:fixed; inset:0; z-index:76;
     background:rgba(0,0,0,.55);
@@ -1746,11 +1757,11 @@
   .queue-backdrop.open{opacity:1; pointer-events:auto;}
 
   .queue-drawer{
-    position:fixed; z-index:79;
-    top:calc(var(--queue-top, 0px) + var(--shell-gap));
+    position:fixed; z-index:77;
+    top:var(--shell-gap);
     right:calc(var(--shell-gap) + var(--scrollbar-w, 0px));
-    bottom:calc(var(--queue-bottom, 0px) + var(--shell-gap));
-    width:380px;
+    bottom:var(--shell-gap);
+    width:var(--queue-w);
     max-width:calc(100vw - var(--queue-left, 0px) - var(--shell-gap) * 2 - var(--scrollbar-w, 0px));
     /* Same glass treatment as the top bar and player bar: translucent panel
        surface over a blur, with its own hairline edge, radius and shadow so
@@ -1771,6 +1782,18 @@
       box-shadow .26s ease,
       background-color var(--theme-transition) ease,
       visibility 0s linear .26s;
+  }
+  /* The drawer runs to the bottom edge, so with a player bar showing its last
+     stretch sits behind the bar. This padding lets the list scroll far enough
+     that the final row clears the bar instead of hiding under it. */
+  body.has-player .queue-list{padding-bottom:calc(var(--player-h) + var(--shell-gap));}
+  /* Below ~1385px the 300px drawer would reach under the right end of the
+     search pill: the pill is centred on the content column, so its right edge
+     (w/2 + 353.5) only clears the drawer's left edge (w - 327) from ~1385px
+     up. There the drawer starts below the pill instead of at the top margin
+     - 12 + 51 (pill) + 12 = 75px - so the two never overlap. */
+  @media (max-width:1384px){
+    .queue-drawer{top:75px;}
   }
   .queue-drawer.open{
     transform:translateX(0);
@@ -1996,7 +2019,7 @@
     .album-desc{flex:1 1 auto; min-width:0;}
     .player-links{display:none;}
     #volume{display:none;}
-    .queue-drawer{width:100%; max-width:calc(100vw - var(--queue-left, 0px));}
+    .queue-drawer{width:100%; max-width:calc(100vw - var(--queue-left, 0px)); top:var(--shell-gap);}
   }
 
   /* There used to be a 821-839px band here that dropped the release, credit
@@ -8368,39 +8391,16 @@ const queueListEl = el('queueList');
   window.addEventListener('resize', publish);
 })();
 
-// The drawer is confined to the content area — below the top bar, above the
-// player bar, right of the sidebar — so it floats as a pane instead of
-// running edge to edge. (The dimming layer behind it is full-window; only
-// the drawer reads these offsets.) Measured rather than hard-coded: the top
-// bar's height isn't fixed, the sidebar's width changes on mobile, and the
-// player bar doesn't exist until something has been played. Written onto
-// :root so the drawer picks the values up from CSS.
+// The drawer is a full-height pane docked on the right like the sidebar, so
+// the only thing CSS can't derive for itself is how far left it may reach:
+// the docked sidebar's right edge (0 on the drawer layout, where the panel is
+// off-canvas). Written onto :root so the drawer's max-width can read it.
 function updateQueueBounds(){
-  const root = document.documentElement;
-  const searchWrap = document.querySelector('.search-bar-wrap');
   const sidebar = el('sidebar');
-  const player = el('player');
-
-  // On narrow screens the top bar stops being sticky and scrolls away with
-  // the page, so its bottom edge can land above the top of the viewport.
-  const top = searchWrap ? Math.max(0, searchWrap.getBoundingClientRect().bottom) : 0;
-
-  // No player bar showing (nothing played yet, or it's been closed) means
-  // the drawer is free to run all the way to the bottom of the window.
-  const playerVisible = player && player.style.display !== 'none';
-  const bottom = playerVisible
-    ? Math.max(0, window.innerHeight - player.getBoundingClientRect().top)
-    : 0;
-
-  // The off-canvas mobile sidebar sits entirely left of the viewport, so
-  // its right edge is 0 there and the dimming correctly starts at 0.
   const left = sidebar
     ? Math.max(0, Math.min(window.innerWidth, sidebar.getBoundingClientRect().right))
     : 0;
-
-  root.style.setProperty('--queue-top', `${top}px`);
-  root.style.setProperty('--queue-bottom', `${bottom}px`);
-  root.style.setProperty('--queue-left', `${left}px`);
+  document.documentElement.style.setProperty('--queue-left', `${left}px`);
 }
 
 // Re-measure on the next frame, at most once per frame — resize and scroll
@@ -8418,10 +8418,9 @@ function scheduleQueueBoundsUpdate(){
 window.addEventListener('resize', scheduleQueueBoundsUpdate);
 document.querySelector('.main').addEventListener('scroll', scheduleQueueBoundsUpdate, { passive: true });
 // The player bar appearing (first play) or disappearing (close button)
-// changes how far down the drawer may run, even with no resize at all.
-// It also decides whether .case-file needs to reserve room for it at all -
-// until something has been played the bar is display:none, and reserving
-// its height left a blank screenful at the bottom of every album.
+// decides whether .case-file needs to reserve room for it at all - until
+// something has been played the bar is display:none, and reserving its
+// height left a blank screenful at the bottom of every album.
 function syncPlayerVisibility(){
   // Class only. The Home solve reserves the bar's height either way (see
   // sizeHomeRows), so a bar arriving or leaving must not re-size the shelves:
