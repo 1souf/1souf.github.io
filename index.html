@@ -1140,10 +1140,18 @@
        the bar may live in - from the sidebar's right edge to the window's
        right gap - and the capsule is only as wide as its three clusters
        need: the transport column holds the full 460px seek row, the side
-       columns are 232px each, and 460 + 2*232 + 2*26 gap + 2*24 padding
-       puts the ceiling at 1024px. max-width caps it inside the strip and
-       the auto margins centre it there; the strip is the same one the
-       search pill is centred in, so both sit on the content column's axis. */
+       columns need 224px each, so 460 + 2*224 + 2*26 gap + 2*18 padding
+       sets the floor at 996px, and max-width caps it at 1024px, where each
+       side column has 238px. max-width caps it inside the strip and the
+       auto margins centre it there; the strip is the same one the search
+       pill is centred in, so both sit on the content column's axis.
+       The horizontal padding is 18px: the ends are semicircles, so the old
+       24px left a pocket of empty bar between the curve and the cover (13px
+       at the cover's top corner), while 12px pulled every cluster too close
+       to the edge. 18px puts the cover 19px from the end and ~7px inside
+       the arc - the same gap-to-height proportion as the reference capsule
+       (13px in a ~62px bar) - and being symmetric it keeps the transport on
+       the bar's centre. */
     position:fixed; left:calc(var(--sidebar-w) + var(--shell-gap) * 2);
     right:calc(var(--shell-gap) + var(--scrollbar-w, 0px)); bottom:var(--shell-gap); height:var(--player-h);
     max-width:1024px; margin:0 auto;
@@ -1157,7 +1165,7 @@
     /* Above the queue backdrop/drawer (70/71) so the playback menu that
        opens out of the bar isn't dimmed or covered by them. The drawer
        stops at --queue-bottom, so the bar itself never overlaps it. */
-    display:flex; align-items:center; padding:0 24px; gap:26px; z-index:72;
+    display:flex; align-items:center; padding:0 18px; gap:26px; z-index:72;
     /* The transport column is the seek row's own width; the two side columns
        split whatever is left of the capsule equally, so the controls always
        land on the bar's exact centre instead of drifting with the length of
@@ -1846,11 +1854,11 @@
 
   /* The capsule is only as wide as its three clusters need (1024px), and it
      gives width back to the strip before it ever squeezes the seek row: the
-     volume slider shortens first, then goes, then the gaps and padding step
-     down. --player-side-min follows the right cluster's actual content
-     width at each step, so the buttons never need to borrow space from the
-     centre column. Past that point the centre column shrinks (see
-     .player-center) and the seek row narrows with it - it is never covered. */
+     volume slider shortens first, then goes, then the gaps step down.
+     --player-side-min follows the right cluster's actual content width at
+     each step, so the buttons never need to borrow space from the centre
+     column. Past that point the centre column shrinks (see .player-center)
+     and the seek row narrows with it - it is never covered. */
   @media (max-width:1280px){
     .player{--player-side-min:206px;}
     #volume{width:48px;}
@@ -1859,19 +1867,19 @@
     .player{--player-side-min:150px;}
     #volume{display:none;}
   }
-  /* Below ~1180px the side columns drop under the ~176px the title needs
+  /* Below ~1170px the side columns drop under the ~176px the title needs
      (56 cover + 16 gap + 79px of text + 16 gap + 15 link icon), which
      clipped the title mid-word. The link icon is the only thing in that
      column that can step aside, so it goes first - the title stays whole
      all the way down to the phone layout. */
-  @media (max-width:1180px){
+  @media (max-width:1170px){
     .player-links{display:none;}
   }
   @media (max-width:1120px){
-    .player{gap:20px; padding:0 18px;}
+    .player{gap:20px;}
   }
   @media (max-width:1000px){
-    .player{gap:16px; padding:0 16px;}
+    .player{gap:16px;}
   }
   @media (max-width:900px){
     .player-cover{width:44px; height:44px;}
