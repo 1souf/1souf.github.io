@@ -1136,24 +1136,37 @@
 
   /* ---------- player ---------- */
   .player{
-    /* Floating pill above the bottom edge, aligned with the sidebar's right
-       edge (its margin plus the panel's own gap) and the window's right gap. */
+    /* Floating capsule above the bottom edge. left/right reserve the strip
+       the bar may live in - from the sidebar's right edge to the window's
+       right gap - and the capsule is only as wide as its three clusters
+       need: the transport column holds the full 460px seek row, the side
+       columns are 232px each, and 460 + 2*232 + 2*26 gap + 2*24 padding
+       puts the ceiling at 1024px. max-width caps it inside the strip and
+       the auto margins centre it there; the strip is the same one the
+       search pill is centred in, so both sit on the content column's axis. */
     position:fixed; left:calc(var(--sidebar-w) + var(--shell-gap) * 2);
     right:calc(var(--shell-gap) + var(--scrollbar-w, 0px)); bottom:var(--shell-gap); height:var(--player-h);
+    max-width:1024px; margin:0 auto;
     background:rgba(var(--panel-rgb),.88);
     backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
     border:1px solid var(--panel-border);
-    border-radius:var(--panel-radius);
+    /* A full capsule like the search pill: both ends are semicircles rather
+       than rounded corners. */
+    border-radius:999px;
     box-shadow:var(--panel-shadow);
     /* Above the queue backdrop/drawer (70/71) so the playback menu that
        opens out of the bar isn't dimmed or covered by them. The drawer
        stops at --queue-bottom, so the bar itself never overlaps it. */
-    display:flex; align-items:center; padding:0 20px; gap:22px; z-index:72;
-    /* .player-left and .player-extra both read this, so the flexible
-       center column between them always lands on the true center of
-       the bar instead of drifting toward whichever side is narrower. */
-    --player-side-w:280px;
-    /* left is the collapse animation: the bar's edge starts where the panel
+    display:flex; align-items:center; padding:0 24px; gap:26px; z-index:72;
+    /* The transport column is the seek row's own width; the two side columns
+       split whatever is left of the capsule equally, so the controls always
+       land on the bar's exact centre instead of drifting with the length of
+       the track title. --player-side-min is the narrowest a side column may
+       get before the centre gives up width instead - it is the width of the
+       right cluster's content, so its buttons never slide over the seek row. */
+    --player-center-w:460px;
+    --player-side-min:224px;
+    /* left is the collapse animation: the bar's strip starts where the panel
        ends, so shrinking the panel hands those 216px back to the bar. Same
        caveat as .sidebar - the theme script's injected rule would otherwise
        replace this list and the bar would jump. */
@@ -1163,7 +1176,7 @@
                 border-color var(--theme-transition) ease;
   }
   html.sb-collapsed .player{left:calc(64px + var(--shell-gap) * 2);}
-  .player-left{display:flex; align-items:center; gap:16px; width:var(--player-side-w); flex-shrink:0; overflow:hidden;}
+  .player-left{display:flex; align-items:center; gap:16px; flex:1 1 0; min-width:var(--player-side-min); overflow:hidden;}
   .player-track{display:flex; align-items:center; gap:12px; min-width:0; overflow:hidden;}
   .player-cover{width:56px; height:56px; background:var(--bg-elevated); flex-shrink:0; object-fit:cover; border-radius:6px; cursor:pointer;}
   .player-text{overflow:hidden; min-width:0;}
@@ -1228,8 +1241,14 @@
      splits the leftover space (bar height minus the two rows' own height)
      into three equal gaps — above .ctrl-row, between the two rows, and
      below .progress-row — so each row is centered in the space around it
-     rather than one row sitting flush against an edge. */
-  .player-center{display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; align-self:stretch; flex:1; min-width:0;}
+     rather than one row sitting flush against an edge.
+     Its basis is the full 460px seek row and it is the one column allowed
+     to shrink: the side columns bottom out at --player-side-min, so on a
+     window too narrow for 460 + 2*side the centre gives up the difference
+     and the seek row (max-width:100%) narrows with it instead of running
+     under the buttons. While there is still room the auto margins keep the
+     transport centred when the side columns are pinned at their minimum. */
+  .player-center{display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; align-self:stretch; flex:0 1 var(--player-center-w); width:var(--player-center-w); min-width:0; margin:0 auto;}
   .ctrl-row{display:flex; align-items:center; gap:18px; flex-shrink:0;}
   .ctrl-row-core{display:flex; align-items:center; gap:6px;}
   .ctrl-btn{
@@ -1277,7 +1296,11 @@
   .ctrl-btn.play svg{width:36px; height:36px;}
   .ctrl-btn.play:hover{color:var(--stamp-fixed); transform:scale(1.06);}
   .ctrl-btn.play:active{transform:scale(0.94);}
-  .progress-row{display:flex; align-items:center; gap:8px; width:100%; max-width:460px; font-size:.68rem; color:var(--text-dim); -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none;}
+  /* The seek row keeps its original 460px — the exact width of the centre
+     column that holds it, and capped at 100% of that column so when the
+     column has to shrink on a narrow window the row shrinks with it. It can
+     therefore never reach past the centre column into the side clusters. */
+  .progress-row{display:flex; align-items:center; gap:8px; width:var(--player-center-w); max-width:100%; font-size:.68rem; color:var(--text-dim); -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none;}
   #curTime, #durTime{font-variant-numeric:tabular-nums; flex-shrink:0;}
   input[type=range]{-webkit-appearance:none; appearance:none; height:6px; background:var(--border-light); flex:1; border-radius:3px; cursor:pointer;}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:6px; height:6px; background:transparent; border-radius:50%; cursor:pointer;}
@@ -1293,9 +1316,9 @@
     background-size:var(--ghost-w,0%) 100%, 100% 100%;
     background-position:0 0, 0 0;
   }
-  .player-extra{display:flex; align-items:center; gap:10px; width:var(--player-side-w); justify-content:flex-end; flex-shrink:0;}
+  .player-extra{display:flex; align-items:center; gap:9px; flex:1 1 0; min-width:var(--player-side-min); justify-content:flex-end;}
   /* Playback + Up Next are one cluster: they sit shoulder to shoulder so the
-     ordinary 10px gap in front of the speaker reads as a divider between the
+     ordinary 9px gap in front of the speaker reads as a divider between the
      pair and the volume controls. The 2px nudge widens that divider a touch
      further without moving anything else. */
   .ctrl-group{display:flex; align-items:center; gap:0; margin-right:2px;}
@@ -1303,7 +1326,7 @@
   /* flex:none overrides the input[type=range] flex:1 above — without it
      the volume slider grows to fill .player-extra's whole width instead
      of staying a fixed width. */
-  #volume{width:96px; flex:none;}
+  #volume{width:66px; flex:none;}
   .toast{
     position:fixed; bottom:calc(var(--shell-gap) + var(--player-h) + 16px); left:50%; transform:translateX(-50%);
     background:var(--paper); color:#111111; font-size:.78rem; padding:10px 18px;
@@ -1821,22 +1844,37 @@
   .queue-remove:hover{color:var(--stamp-fixed); background:rgba(255,255,255,.07);}
   .queue-remove svg{width:13px; height:13px;}
 
-  /* The bar is three fixed columns around a flexible centre, so it needs
-     280 + 280 + 207 + gaps + padding ≈ 1132px before the centre has any
-     room at all. Between that and the sidebar breakpoint the centre
-     collapsed to 0–100px and the transport row painted straight over the
-     track title and the volume buttons. Narrowing the two side columns as
-     the window shrinks keeps every column intact instead. */
-  @media (max-width:1160px){
-    .player{--player-side-w:210px; gap:14px; padding:0 16px;}
+  /* The capsule is only as wide as its three clusters need (1024px), and it
+     gives width back to the strip before it ever squeezes the seek row: the
+     volume slider shortens first, then goes, then the gaps and padding step
+     down. --player-side-min follows the right cluster's actual content
+     width at each step, so the buttons never need to borrow space from the
+     centre column. Past that point the centre column shrinks (see
+     .player-center) and the seek row narrows with it - it is never covered. */
+  @media (max-width:1280px){
+    .player{--player-side-min:206px;}
+    #volume{width:48px;}
+  }
+  @media (max-width:1240px){
+    .player{--player-side-min:150px;}
+    #volume{display:none;}
+  }
+  /* Below ~1180px the side columns drop under the ~176px the title needs
+     (56 cover + 16 gap + 79px of text + 16 gap + 15 link icon), which
+     clipped the title mid-word. The link icon is the only thing in that
+     column that can step aside, so it goes first - the title stays whole
+     all the way down to the phone layout. */
+  @media (max-width:1180px){
+    .player-links{display:none;}
+  }
+  @media (max-width:1120px){
+    .player{gap:20px; padding:0 18px;}
   }
   @media (max-width:1000px){
-    .player{--player-side-w:170px; gap:12px;}
+    .player{gap:16px; padding:0 16px;}
   }
   @media (max-width:900px){
-    .player{--player-side-w:140px; gap:10px; padding:0 14px;}
     .player-cover{width:44px; height:44px;}
-    .player-links, #volume{display:none;}
   }
   /* Between the sidebar breakpoint and ~1130 the content column is still
      narrower than the table's min-content width, which is set by long
@@ -1937,7 +1975,6 @@
        than the screen. It bails out below 820px, this is the fallback. */
     .album-desc-row{max-width:100%; width:100%; align-self:stretch;}
     .album-desc{flex:1 1 auto; min-width:0;}
-    .player{--player-side-w:150px;}
     .player-links{display:none;}
     #volume{display:none;}
     .queue-drawer{width:100%; max-width:calc(100vw - var(--queue-left, 0px));}
@@ -1983,7 +2020,7 @@
     .player-cover{width:40px; height:40px; border-radius:5px;}
     .player-title{font-size:.88rem;}
     .player-sub{font-size:.74rem;}
-    .player-extra{width:auto; flex:0 0 auto; gap:4px;}
+    .player-extra{width:auto; flex:0 0 auto; gap:4px; min-width:0;}
     /* Touch targets are padded to 40px here, so the cluster's internal gap is
        already wide - widen the divider on its right and trim the pair's own
        horizontal padding so the two glyphs still read as closer than the
