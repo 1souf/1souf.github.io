@@ -126,7 +126,12 @@
     display:flex; align-items:center; justify-content:center; flex-shrink:0;
     width:32px; height:32px; padding:0; margin:-4px -6px -4px 0;
     background:none; border:none; border-radius:3px; color:var(--text-dim);
-    cursor:pointer; transition:color .15s ease, background .15s ease;
+    cursor:pointer;
+    /* margin is in the list so the -6px optical pull eases back to 0 as the
+       panel collapses - the toggle slides in with the panel's right edge
+       instead of snapping to the middle of the row. */
+    transition:color .15s ease, background .15s ease,
+               margin .22s cubic-bezier(.25,.85,.35,1);
   }
   .sidebar-close:hover{color:var(--text); background:rgba(255,255,255,.07);}
   .sidebar-close svg{width:19px; height:19px; display:block;}
@@ -136,7 +141,13 @@
      arrow on the same x as the nav rows' icons below (10px margin + 10px
      padding = 20px). Disabled (nothing to go back to) dims to a ghost rather
      than disappearing, so the row doesn't jump when history fills up. */
-  .nav-history{display:flex; align-items:center; gap:2px; margin-left:-4px;}
+  /* max-width/overflow let the pair be squeezed out to nothing on collapse
+     (the buttons are flex:none, so they get clipped from the right) instead
+     of display:none, which removed them in a single frame and shoved the
+     toggle across the row. */
+  .nav-history{display:flex; align-items:center; gap:2px; margin-left:-4px;
+    max-width:66px; overflow:hidden; opacity:1;
+    transition:max-width .22s cubic-bezier(.25,.85,.35,1), opacity .16s ease;}
   .sidebar-nav-btn{
     display:flex; align-items:center; justify-content:center; flex-shrink:0;
     width:32px; height:32px; padding:0;
@@ -149,9 +160,12 @@
   /* No rules between the header, the tabs and the bottom rows: the panel is
      one continuous surface, and the only line left is the one against the
      content column. */
-  .sidebar-header{padding:20px 18px 8px;}
-  /* History arrows on the left, the collapse / close toggle on the right. */
-  .header-top-row{display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:32px;}
+  .sidebar-header{padding:20px 18px 8px; transition:padding .22s cubic-bezier(.25,.85,.35,1);}
+  /* History arrows on the left, the collapse / close toggle on the right.
+     gap is transitioned too: on collapse it closes to 0 so the toggle keeps
+     sitting on the row's right edge all the way in (see the collapsed block). */
+  .header-top-row{display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:32px;
+    transition:gap .22s cubic-bezier(.25,.85,.35,1);}
 
   /* ---------- collapsed rail ----------
      The header's toggle shrinks the docked panel to an icon column: the
@@ -159,24 +173,32 @@
      only the toggle - which, mirrored, now points the other way. The state
      is a class on <html> so it can be applied before the first paint (see
      the inline script in <head>) and so the drawer layout can undo the whole
-     thing in one place. */
+     thing in one place.
+     Nothing here is allowed to re-centre a row while the width is still
+     animating. Every rule below either changes something the width
+     transition can carry (padding, margin, gap, max-width) or sets a resting
+     size that the content flows into: the glyph stays at its left padding
+     and the label is squeezed to zero by flex (see .nav-label), so the
+     collapse is the expand played backwards. */
   html.sb-collapsed .sidebar{width:64px;}
-  html.sb-collapsed .sidebar-header{padding:20px 0 8px;}
-  html.sb-collapsed .header-top-row{justify-content:center;}
+  /* 15px right padding keeps the toggle at the x centring it used to give
+     (row 32px wide, button 32px) while letting it stay right-aligned - the
+     alignment that tracks the panel's right edge on the way in. */
+  html.sb-collapsed .sidebar-header{padding:20px 15px 8px;}
+  html.sb-collapsed .header-top-row{gap:0;}
   /* Three 32px buttons don't fit a 64px rail; the arrows only exist while the
      panel is wide enough to carry them. */
-  html.sb-collapsed .nav-history{display:none;}
+  html.sb-collapsed .nav-history{max-width:0; opacity:0;}
   html.sb-collapsed .sidebar-close{margin:-4px 0;}
-  html.sb-collapsed .nav-item{justify-content:center; padding:11px 0;}
-  /* Same treatment for the pill: the label is hidden by the .nav-label rule
-     below, so all that's left is the play glyph in a 44px red square. */
-  html.sb-collapsed .yt-pill{justify-content:center; padding:11px 0;}
-  /* Visually gone, still the row's accessible name - a plain display:none
-     would leave the buttons unnamed once the text is hidden. */
-  html.sb-collapsed .nav-label{
-    position:absolute; width:1px; height:1px; margin:-1px; padding:0;
-    overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;
-  }
+  /* Left-aligned, not centred: 10px padding -> 11px is the 1px the glyph
+     gains moving from the 188px row into the 42px rail row (where centring
+     it in 42px puts a 20px glyph at 11px), so it eases across instead of
+     leaping to the middle of the full-width row first. */
+  html.sb-collapsed .nav-item{padding:11px 0 11px 11px;}
+  /* Same treatment for the pill: the label is squeezed out by the flex row
+     (see .nav-label), so all that's left is the play glyph in a 44px red
+     square. */
+  html.sb-collapsed .yt-pill{padding:11px 0 11px 11px;}
   /* Mirrored, the panel-with-a-left-chevron becomes panel-with-a-right. */
   html.sb-collapsed .sidebar-close svg{transform:scaleX(-1);}
 
@@ -201,9 +223,21 @@
     color:var(--text-dim); font-family:var(--mono); font-size:.9rem; font-weight:600;
     letter-spacing:.01em; text-align:left; text-decoration:none;
     cursor:pointer; user-select:none;
-    transition:color .15s ease, background .15s ease;
+    /* Carries the theme crossfade itself (the runtime theme rule no longer
+       lists .nav-item - it would have replaced this whole shorthand and
+       dropped padding) plus padding for the rail collapse. */
+    transition:color var(--theme-transition) ease,
+               background-color var(--theme-transition) ease,
+               border-color var(--theme-transition) ease,
+               padding .22s cubic-bezier(.25,.85,.35,1);
   }
   .nav-item svg{width:20px; height:20px; flex:none; display:block;}
+  /* The row's text. min-width:0 + overflow:hidden let the flex row squeeze the
+     label to nothing as the panel narrows, clipping the text at its right
+     edge in step with the width transition - the reveal on expand played
+     backwards. It is clipped, not display:none, so the row keeps its
+     accessible name in the rail. */
+  .nav-label{min-width:0; overflow:hidden; white-space:nowrap;}
   /* Hover/active pills are a white wash rather than --bg-elevated: the panel
      itself already sits at the elevated tone, so a tone-on-tone pill would
      vanish into the surface. */
@@ -274,7 +308,8 @@
     box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 2px 6px -3px rgba(255,0,51,.4);
     color:#fff; font-family:var(--mono); font-size:.9rem; font-weight:700;
     letter-spacing:.01em; user-select:none;
-    transition:filter .15s ease, box-shadow .15s ease, transform .1s ease;
+    transition:filter .15s ease, box-shadow .15s ease, transform .1s ease,
+               padding .22s cubic-bezier(.25,.85,.35,1);
   }
   .yt-pill:hover{
     filter:brightness(1.07);
@@ -1988,10 +2023,7 @@
     html.sb-collapsed .sidebar-close{margin:-4px -6px -4px 0;}
     html.sb-collapsed .nav-item{justify-content:flex-start; padding:11px 10px;}
     html.sb-collapsed .yt-pill{justify-content:flex-start; padding:11px 10px;}
-    html.sb-collapsed .nav-label{
-      position:static; width:auto; height:auto; margin:0; padding:0;
-      overflow:visible; clip-path:none; white-space:normal; border:0;
-    }
+    html.sb-collapsed .nav-label{overflow:visible; white-space:normal;}
     html.sb-collapsed .sidebar-close svg{transform:none;}
     .sidebar-backdrop{display:block;}
     .sidebar-backdrop.open{opacity:1; pointer-events:auto;}
@@ -9803,17 +9835,17 @@ let __themeCurrentHex = null;
 function __ensureThemeTransition(){
   if (document.documentElement.dataset.themeTransition === 'on') return;
   const style = document.createElement('style');
-  /* .sidebar and .player are deliberately absent: they already carry a full
-     transition list in the stylesheet (colour plus width/left), and a second
-     `transition` declaration here - injected after the stylesheet, same
-     specificity - would replace it and kill the sidebar rail and the player
-     bar's edge animation. */
+  /* .sidebar, .player and .nav-item are deliberately absent: they already
+     carry a full transition list in the stylesheet (colour plus
+     width/left/padding), and a second `transition` declaration here -
+     injected after the stylesheet, same specificity - would replace it and
+     kill the sidebar rail, the nav rows' padding and the player bar's edge
+     animation. */
   style.textContent = `
     html, body, .search-bar, .search-results,
     .case-file, .btn, .link-menu, .desc-modal,
     .toast,
-    table.manifest tbody tr, table.manifest thead th,
-    .nav-item {
+    table.manifest tbody tr, table.manifest thead th {
       transition: background-color var(--theme-transition) ease,
                   color var(--theme-transition) ease,
                   border-color var(--theme-transition) ease;
