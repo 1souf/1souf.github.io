@@ -1289,6 +1289,9 @@ tr:hover .num-cell .row-pause{display:block;}
               border-color var(--theme-transition) ease;
 }
 html.sb-collapsed .player{left:calc(64px + var(--shell-gap) * 2);}
+/* The toast's strip follows the bar's: with the panel in its rail the strip
+   starts at the rail's edge, exactly as the bar's does. */
+html.sb-collapsed .toast{left:calc(64px + var(--shell-gap) * 2);}
 .player-left{display:flex; align-items:center; gap:16px; flex:1 1 0; min-width:var(--player-side-min); overflow:hidden;}
 .player-track{display:flex; align-items:center; gap:12px; min-width:0; overflow:hidden;}
 .player-cover{width:56px; height:56px; background:var(--bg-elevated); flex-shrink:0; object-fit:cover; border-radius:6px; cursor:pointer;}
@@ -1477,8 +1480,16 @@ html.gecko #seek.ghost-active{
    the volume slider grows to fill .player-extra's whole width instead
    of staying a fixed width. */
 #volume{width:66px; flex:none;}
+/* Centred on the player bar's axis, not the window's: the same strip the
+   bar lives in (sidebar's right edge to the window's right gap) is the
+   containing box here too, and margin:auto centres the shrink-to-fit box in
+   it. left:50% put it at the viewport's centre, which with the docked panel
+   open sat half a sidebar to the right of the bar's centre. */
 .toast{
-  position:fixed; bottom:calc(var(--shell-gap) + var(--player-h) + 16px); left:50%; transform:translateX(-50%);
+  position:fixed; bottom:calc(var(--shell-gap) + var(--player-h) + 16px);
+  left:calc(var(--sidebar-w) + var(--shell-gap) * 2);
+  right:calc(var(--shell-gap) + var(--scrollbar-w, 0px));
+  width:fit-content; margin:0 auto;
   background:var(--paper); color:#111111; font-size:.78rem; padding:10px 18px;
   border:1px solid var(--border-light); border-radius:12px; z-index:60; opacity:0; pointer-events:none;
   transition:opacity .2s ease;
@@ -2097,6 +2108,10 @@ body.has-player .queue-list{padding-bottom:calc(var(--player-h) + var(--shell-ga
      collapsed flag in storage from a desktop visit, and the rail rules are
      all undone here - so the bar has to go back to the full width too. */
   html.sb-collapsed .player{left:0;}
+  /* The toast follows the bar: the panel is a drawer here, so its strip
+     starts at the window edge like the bar's does. */
+  .toast{left:0;}
+  html.sb-collapsed .toast{left:0;}
   /* relative, not static: the glass and tint layers (::after / ::before)
      are absolutely positioned, and on a static wrap their containing block
      was the whole .main - the capsule's fill, blur and hairline stretched
