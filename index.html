@@ -1436,6 +1436,43 @@
     background-size:var(--ghost-w,0%) 100%, 100% 100%;
     background-position:0 0, 0 0;
   }
+  /* The seek bar's fill is an SVG rect, not the gradient stop above. Both
+     engines snap a gradient stop to whole device pixels (and a
+     transform:scaleX() box as well), so however smoothly the percentage is
+     driven the edge could only move in 1px hops - that is what made the bar
+     tick instead of glide. An SVG rect's edge is antialiased at its real
+     position, so it steps in fractions of a pixel. SVG is used over canvas
+     because it needs no pixel buffer or DPR bookkeeping: the rect's width is
+     a fraction of the viewBox, so it scales with the bar for free.
+     The range input itself sits transparent on top of it and still owns the
+     drag, keyboard and hover behaviour; --fill (0-1) and --ghost (0-1) are
+     set on .seek-wrap, which is the fill host.
+     Firefox is excluded from all of this (html.gecko, flagged in the head
+     script): it snaps the rect's edge to whole pixels too, so it gets the
+     plain gradient bar instead - see the .gecko rules just below. */
+  .seek-wrap{position:relative; flex:1; min-width:0; height:6px; border-radius:3px; background:var(--border-light); overflow:hidden; cursor:pointer;}
+  .seek-svg{position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none;}
+  .seek-fill{fill:var(--stamp-fixed); width:calc(var(--fill, 0) * 100px);}
+  .seek-ghost{fill:rgba(255,255,255,.25); width:calc(var(--ghost, 0) * 100px); opacity:0;}
+  .seek-wrap.ghost-active .seek-ghost{opacity:1;}
+  #seek{position:relative; display:block; width:100%; height:6px; margin:0; flex:none; background:transparent; background-image:none;}
+  /* Firefox: no SVG fill at all. The script also leaves #seek without a fill
+     host and never starts the per-frame loop for this class, so the bar is
+     the ordinary gradient range input every other slider uses (volume, speed,
+     reverb), fed --fill-pct on the input itself and --ghost-w for the hover
+     preview - i.e. exactly the bar the site had before the smooth work. */
+  html.gecko .seek-svg{display:none;}
+  html.gecko #seek{
+    background:var(--border-light); background-repeat:no-repeat;
+    background-image:linear-gradient(to right, var(--stamp-fixed) var(--fill-pct,0%), var(--border-light) var(--fill-pct,0%));
+  }
+  html.gecko #seek.ghost-active{
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,.25) 0%, rgba(255,255,255,.25) 100%),
+      linear-gradient(to right, var(--stamp-fixed) var(--fill-pct,0%), var(--border-light) var(--fill-pct,0%));
+    background-size:var(--ghost-w,0%) 100%, 100% 100%;
+    background-position:0 0, 0 0;
+  }
   .player-extra{display:flex; align-items:center; gap:9px; flex:1 1 0; min-width:var(--player-side-min); justify-content:flex-end;}
   /* Playback + Up Next are one cluster: they sit shoulder to shoulder so the
      ordinary 9px gap in front of the speaker reads as a divider between the
@@ -2326,6 +2363,11 @@
       document.documentElement.classList.add('sb-collapsed');
     }
   } catch (err) { /* private mode / storage disabled: start expanded */ }
+  /* The seek bar's per-frame SVG fill (see .seek-wrap) only looks smooth where
+     the engine antialiases the rect edge; Firefox snaps it to whole pixels, so
+     Firefox is excluded and keeps the plain gradient bar. Flagged here, before
+     the body paints, so the right bar is there on the first frame. */
+  if (/Firefox\//.test(navigator.userAgent)) document.documentElement.classList.add('gecko');
 </script>
 </head>
 <body>
@@ -2483,7 +2525,19 @@
     </div>
     <div class="progress-row">
       <span id="curTime">0:00</span>
-      <input type="range" id="seek" min="0" max="1000" value="0">
+      <!-- The fill and the hover ghost are two SVG rects under the input (see
+           .seek-wrap): a gradient stop and a scaled box get snapped to whole
+           pixels, an SVG edge does not, which is what keeps the bar moving in
+           fractions of a pixel. The viewBox is 100x1, so a rect's width is
+           simply its percentage. Firefox hides this SVG (html.gecko) and
+           draws the plain gradient bar on the input instead. -->
+      <div class="seek-wrap">
+        <svg class="seek-svg" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <rect class="seek-ghost" x="0" y="0" height="1" width="0"></rect>
+          <rect class="seek-fill" x="0" y="0" height="1" width="0"></rect>
+        </svg>
+        <input type="range" id="seek" min="0" max="1000" value="0">
+      </div>
       <span id="durTime">0:00</span>
     </div>
   </div>
@@ -6890,10 +6944,7 @@ function clearLastPlayback(){
 function paintSeekUI(){
   const dur = audioEl.duration;
   if (!Number.isFinite(dur) || dur <= 0) return;
-  el('seek').value = (audioEl.currentTime / dur) * 1000;
-  seekLastValue = parseFloat(el('seek').value) || 0;
-  updateRangeFill(el('seek'));
-  el('curTime').textContent = formatSeconds(audioEl.currentTime);
+  paintSeekProgress();
   el('durTime').textContent = formatSeconds(dur);
   syncMediaSessionPosition(true);
 }
@@ -7253,12 +7304,16 @@ audioEl.addEventListener('play', () => {
   syncCardPlayBadges();
   syncMediaSessionState();
   syncMediaSessionPosition(true);
+  // Drives the seek fill every frame while the track plays (see
+  // tickSeekFrame); without it the bar would only move on timeupdate.
+  startSeekLoop();
 });
 audioEl.addEventListener('pause', () => {
   el('playPauseBtn').innerHTML = ICONS.play;
   if (currentRowEl) setRowPlayingVisual(currentRowEl, false);
   syncCardPlayBadges();
   syncMediaSessionState();
+  stopSeekLoop();
 });
 
 // Playable-track lookup used by shuffle/repeat below.
@@ -7656,12 +7711,24 @@ function stepTrack(dir){
   playSongAt(wrap, currentPlayingRowEl(wrap));
 }
 
+/* Writes a fill percentage to the element that paints it. For the plain
+   gradient sliders that is the input itself (--fill-pct). #seek is different:
+   its fill is an SVG rect on a wrapper, because a gradient stop is snapped
+   to whole pixels (and Firefox snaps a scaled box too) and that made the bar
+   step (see .seek-wrap). It is handed the wrapper as __fillHost and reads
+   the unitless --fill. Both are written so the two kinds of slider share the
+   same call sites. */
+function setRangeFill(inputEl, pct){
+  const host = inputEl.__fillHost || inputEl;
+  host.style.setProperty('--fill-pct', pct + '%');
+  host.style.setProperty('--fill', (pct / 100).toFixed(5));
+}
 function updateRangeFill(inputEl){
   const min = parseFloat(inputEl.min) || 0;
   const max = parseFloat(inputEl.max) || 100;
   const val = parseFloat(inputEl.value) || 0;
   const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
-  inputEl.style.setProperty('--fill-pct', pct + '%');
+  setRangeFill(inputEl, pct);
 }
 
 const rangeFillAnimations = new WeakMap();
@@ -7676,7 +7743,7 @@ function animateRangeFill(inputEl, fromVal, toVal, duration = 180){
     const eased = 1 - Math.pow(1 - t, 3);
     const val = fromVal + (toVal - fromVal) * eased;
     const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
-    inputEl.style.setProperty('--fill-pct', pct + '%');
+    setRangeFill(inputEl, pct);
     if (t < 1) {
       rangeFillAnimations.set(inputEl, requestAnimationFrame(step));
     } else {
@@ -7692,24 +7759,33 @@ function animateRangeFill(inputEl, fromVal, toVal, duration = 180){
 // needed); a plain click/tap gets the catch-up animation above.
 
 function attachGhostFill(inputEl){
+  const host = inputEl.__fillHost || inputEl;
   function setGhost(clientX){
     const rect = inputEl.getBoundingClientRect();
     const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-    inputEl.style.setProperty('--ghost-w', pct + '%');
+    host.style.setProperty('--ghost-w', pct + '%');
+    host.style.setProperty('--ghost', (pct / 100).toFixed(5));
+  }
+  // The gradient sliders show the ghost through their own .ghost-active
+  // rule; the seek bar's ghost is a layer on the wrapper, so the class goes
+  // on both.
+  function setGhostClass(on){
+    inputEl.classList.toggle('ghost-active', on);
+    if (host !== inputEl) host.classList.toggle('ghost-active', on);
   }
   inputEl.addEventListener('pointermove', (e) => {
     // don't ghost while actually dragging — the real fill is already chasing the pointer
     if (inputEl.__dragState && inputEl.__dragState.active && inputEl.__dragState.moved) return;
-    inputEl.classList.add('ghost-active');
+    setGhostClass(true);
     setGhost(e.clientX);
   });
   inputEl.addEventListener('pointerleave', () => {
-    inputEl.classList.remove('ghost-active');
+    setGhostClass(false);
   });
   // Touch: show ghost only after a real drag begins so a plain tap doesn't flash it
   inputEl.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
-    inputEl.classList.add('ghost-active');
+    setGhostClass(true);
     setGhost(e.clientX);
   });
 }
@@ -7734,6 +7810,16 @@ function makeDragTracker(inputEl, threshold = 4){
 
 let seeking = false;
 let seekLastValue = parseFloat(el('seek').value) || 0;
+// Firefox (html.gecko, set in the head script) is left out of the smooth bar
+// entirely: its engine snaps the SVG rect's edge to whole pixels, so the
+// per-frame fill never looked smooth there. It gets no fill host - its fill
+// stays the gradient on the input itself, like the volume slider - and the
+// frame loop below never starts for it.
+const GECKO = document.documentElement.classList.contains('gecko');
+// Every other engine paints the fill on the wrapper around the input (see
+// .seek-wrap); every updateRangeFill / animateRangeFill / ghost call for
+// #seek is routed there through this.
+if (!GECKO) el('seek').__fillHost = document.querySelector('.seek-wrap');
 const seekDrag = makeDragTracker(el('seek'));
 el('seek').addEventListener('input', () => {
   seeking = true;
@@ -7753,13 +7839,92 @@ el('seek').addEventListener('input', () => {
 el('seek').addEventListener('change', () => {
   if (audioEl.duration) audioEl.currentTime = (el('seek').value / 1000) * audioEl.duration;
   seeking = false;
+  // The drag paused the frame loop (see tickSeekFrame); pick it back up so
+  // the bar keeps gliding from wherever the seek landed.
+  startSeekLoop();
 });
+
+/* Paints the bar from a position that is extrapolated between the browser's
+   own clock reports. Two things made the old timeupdate-driven fill step:
+   timeupdate only fires about 4x a second, and the input snaps to whole
+   steps out of 1000 - so the fill moved in ~0.4% jumps four times a second,
+   which is a visible stutter on a 460px bar. Even read every frame,
+   currentTime is not a per-frame value: Safari only moves it in ~250ms
+   steps, and in Chrome the media clock ticks unevenly once the audio runs
+   through Web Audio (the reverb graph) - the bar would stand still and then
+   jump. So each report re-anchors the position and wall-clock time fills the
+   gap at the current playback rate, which keeps the fill at a steady speed
+   whatever the clock does.
+   Firefox (GECKO) skips the extrapolation: the frame loop is off there, so
+   this only runs on timeupdate / seek and should paint the reported time
+   as-is, like the old bar did. */
+const SEEK_EXTRAP_MAX = 0.5; // seconds the bar may run ahead of the last clock report
+let seekAnchorCt = 0;
+let seekAnchorAt = 0;
+let seekAnchorValid = false;
+
+function paintSeekProgress(now = performance.now()){
+  const dur = audioEl.duration;
+  if (!Number.isFinite(dur) || dur <= 0) return;
+  const ct = Math.max(0, Math.min(audioEl.currentTime, dur));
+  if (!seekAnchorValid || ct !== seekAnchorCt) {
+    seekAnchorCt = ct;
+    seekAnchorAt = now;
+    seekAnchorValid = true;
+  }
+  let pos = ct;
+  if (!audioEl.paused && !GECKO) {
+    const rate = audioEl.playbackRate > 0 ? audioEl.playbackRate : 1;
+    const ahead = Math.max(0, (now - seekAnchorAt) / 1000) * rate;
+    // Capped so a buffering stall reads as the bar holding still rather than
+    // racing ahead of the audio; the next real report re-anchors it anyway.
+    pos = Math.min(ct + Math.min(ahead, SEEK_EXTRAP_MAX), dur);
+  }
+  const val = (pos / dur) * 1000;
+  const seekEl = el('seek');
+  seekEl.value = val;
+  seekLastValue = parseFloat(seekEl.value) || 0;
+  // A click on the track runs a short catch-up animation that owns the fill
+  // for its 180ms - leave it alone until it finishes.
+  if (!rangeFillAnimations.has(seekEl)) setRangeFill(seekEl, val / 10);
+  // The readout follows the reported time, not the extrapolated one, so the
+  // seconds never tick over ahead of the audio.
+  const label = formatSeconds(ct);
+  if (el('curTime').textContent !== label) el('curTime').textContent = label;
+}
+
+// Per-frame progress while a track plays. Only runs while playing: paused,
+// seeking or ended, the next event (timeupdate, seeked, play) repaints.
+// Never starts on Firefox (GECKO): that bar stays on timeupdate (see
+// startSeekLoop), which is the plain gradient bar described in .gecko rules.
+let seekFrame = 0;
+function tickSeekFrame(now){
+  seekFrame = 0;
+  // Note: no duration check here. `play` fires before the new file's
+  // metadata has arrived, so duration is still NaN on the first frame -
+  // bailing on that would kill the loop for the whole track. paintSeekProgress
+  // skips the write until there is a duration to divide by, and the loop
+  // keeps running until the track pauses.
+  if (audioEl.paused || seeking) return;
+  paintSeekProgress(now);
+  seekFrame = requestAnimationFrame(tickSeekFrame);
+}
+function startSeekLoop(){
+  if (GECKO || seekFrame || audioEl.paused) return;
+  seekFrame = requestAnimationFrame(tickSeekFrame);
+}
+function stopSeekLoop(){
+  if (seekFrame) { cancelAnimationFrame(seekFrame); seekFrame = 0; }
+}
+
 audioEl.addEventListener('timeupdate', () => {
   if (seeking || !audioEl.duration) return;
-  el('seek').value = (audioEl.currentTime / audioEl.duration) * 1000;
-  seekLastValue = parseFloat(el('seek').value) || 0;
-  if (!rangeFillAnimations.has(el('seek'))) updateRangeFill(el('seek'));
-  el('curTime').textContent = formatSeconds(audioEl.currentTime);
+  // On Firefox (GECKO) this is the only thing that moves the bar, about four
+  // times a second, as it always was. Elsewhere it is a no-op repaint (the
+  // frame loop is already keeping the bar current) and a safety net for when
+  // the loop is not running, e.g. right after a seek while paused or before
+  // the first play event.
+  paintSeekProgress();
   // Keeps the lock-screen / OS progress bar in step with the page's own.
   syncMediaSessionPosition();
 });
