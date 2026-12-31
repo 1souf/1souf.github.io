@@ -1697,12 +1697,15 @@ body.cover-viewer-open .cover-mount:has(img){
    without shifting the row's layout. */
 .changelog-bell{position:relative; display:flex; flex:none;}
 /* Just a dot - no count. (It used to hold the number, which needed a wide
-   badge hanging off the bell and a bigger gap before the label.) */
+   badge hanging off the bell and a bigger gap before the label.)
+   currentColor rather than a fixed tone: the dot takes exactly the bell's own
+   colour (--text-dim at rest, --text on hover) instead of standing out as a
+   white speck on a grey glyph. */
 .changelog-badge{
   display:none;
   position:absolute; top:-1px; right:-1px;
   width:5px; height:5px; border-radius:50%;
-  background:var(--stamp-fixed);
+  background:currentColor;
   box-shadow:0 0 0 1.5px var(--bg-elevated);   /* thin ring that separates the dot from the bell */
 }
 /* The list owns the scrolling inside the modal, so the body drops its own
