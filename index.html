@@ -34,12 +34,12 @@
     --queue-w:300px;
     --panel-border:rgba(255,255,255,.07);
     --panel-shadow:0 14px 34px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.3);
-    /* How far the floating chrome glass (search pill, sidebar, player bar) is
-       dimmed on top of its 86% panel fill. One number for all three so they
-       stay the same tone; raise it to darken them together. */
+    /* How far the floating chrome glass (search pill, sidebar, player bar,
+       queue drawer) is dimmed on top of its 86% panel fill. One number for
+       all four so they stay the same tone; raise it to darken them together. */
     --glass-dim:.3;
     /* How much the floating chrome glass frosts what is behind it. Also one
-       number for all three bars. It used to be 22px, which smeared any cover
+       number for all four panes. It used to be 22px, which smeared any cover
        that scrolled underneath into a flat wash - the 86% fill plus the veil
        already let only ~10% of the backdrop through, and at 22px that 10%
        carried no colour at all, so a bright pink sleeve read as plain grey.
@@ -1899,11 +1899,15 @@
     bottom:var(--shell-gap);
     width:var(--queue-w);
     max-width:calc(100vw - var(--queue-left, 0px) - var(--shell-gap) * 2 - var(--scrollbar-w, 0px));
-    /* Same glass treatment as the top bar and player bar: translucent panel
-       surface over a blur, with its own hairline edge, radius and shadow so
-       it reads as a fourth floating pane. */
-    background:rgba(var(--panel-rgb),.92);
-    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    /* Same glass treatment as the top bar, sidebar and player bar: the panel
+       colour at 86% plus the shared --glass-dim veil and --glass-blur, with
+       its own hairline edge, radius and shadow so it reads as a fourth
+       floating pane. No brightness() here, unlike the player: the drawer
+       always opens over the queue dimmer (see .queue-backdrop), so whatever
+       is behind it is already pulled down and the veil is enough. */
+    background-color:rgba(var(--panel-rgb),.86);
+    background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
+    backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur));
     border:1px solid var(--panel-border);
     border-radius:var(--panel-radius);
     box-shadow:var(--panel-shadow);
