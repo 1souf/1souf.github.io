@@ -1,0 +1,209 @@
+/* =====================================================================
+   stats.css — every style rule for stats.html (the Statistics page).
+   Loaded by stats.html with <link rel="stylesheet" href="css/stats.css">.
+   ===================================================================== */
+:root{
+  --bg:#111111;
+  --bg-elevated:#1b1b1b;
+  --sidebar:#0c0c0c;
+  --text:#f2f2f2;
+  --text-dim:#969696;
+  --stamp:#ffffff;
+  --stamp-dim:#555555;
+  --hazard:#e0e0e0;
+  --border:#2a2a2a;
+  --border-light:#3d3d3d;
+  --mono:-apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --display:-apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; background:var(--bg); color:var(--text); min-height:100%;
+  font-family:var(--mono); font-weight:600; -webkit-font-smoothing:antialiased;
+}
+a{color:inherit; text-decoration:none;}
+::selection{background:var(--stamp); color:#111111;}
+html{scrollbar-color:var(--border-light) transparent;}
+::-webkit-scrollbar{width:10px; height:10px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border-light); border:2px solid var(--bg);}
+:focus-visible{outline:2px solid var(--stamp); outline-offset:2px;}
+
+.page{max-width:960px; margin:0 auto; padding:20px 24px 90px; position:relative; z-index:1;}
+
+/* ---------- ambient background: starfield canvas ---------- */
+.star-canvas{position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; display:block;}
+
+.back-link{
+  display:inline-flex; align-items:center; gap:7px;
+  padding:7px 12px; background:var(--bg-elevated); color:var(--text-dim);
+  border:1px solid var(--border-light); border-radius:3px;
+  font-family:var(--mono); font-size:.72rem; letter-spacing:.03em;
+  cursor:pointer; transition:color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.back-link:hover{color:var(--text); border-color:var(--stamp); transform:translateX(-2px);}
+.back-link svg{width:14px; height:14px; flex-shrink:0; display:block;}
+
+.page-header{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:0 0 6px;}
+.page-title{font-family:var(--display); font-weight:900; font-size:1.9rem; letter-spacing:-.01em; margin:0;}
+.page-sub{color:var(--text-dim); font-size:.8rem; font-weight:500; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;}
+
+/* "Showing: …" opens the legend, which doubles as the artist picker -
+   this keeps the current filter visible with the panel closed. The dot
+   separator lives on the button itself so it wraps with it instead of
+   being stranded at the end of the line above. */
+.showing-btn{
+  font-family:var(--mono); font-weight:600; font-size:.8rem; color:var(--text);
+  background:none; border:0; padding:0 0 1px; cursor:pointer;
+  border-bottom:1px dashed var(--border-light);
+  transition:border-color .15s ease, color .15s ease;
+}
+.showing-btn::before{content:"·"; color:var(--border-light); margin-right:8px;}
+.showing-btn:hover{border-color:var(--stamp);}
+.showing-btn.filtered{color:var(--stamp);}
+
+.summary-row{
+  display:flex; gap:32px; flex-wrap:wrap; margin:26px 0 40px;
+  padding:18px 22px; background:var(--bg-elevated); border:1px solid var(--border); border-radius:6px;
+}
+.summary-stat{display:flex; flex-direction:column; gap:3px;}
+.summary-num{font-family:var(--display); font-weight:800; font-size:1.5rem; color:var(--stamp); font-variant-numeric:tabular-nums; white-space:nowrap;}
+.summary-label{font-size:.62rem; color:var(--text-dim); letter-spacing:.08em; text-transform:uppercase;}
+
+.year-block{margin-bottom:28px; padding:22px 22px 18px; background:var(--bg-elevated); border:1px solid var(--border); border-radius:6px;}
+.year-header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:20px;}
+.year-label{font-family:var(--display); font-weight:800; font-size:1.3rem;}
+.year-total{color:var(--text-dim); font-size:.72rem; letter-spacing:.03em;}
+
+/* ---------- yearly chart ----------
+   One line chart per year instead of twelve monthly columns. The month
+   counts are plotted as a single continuous line with a soft fill under
+   it, so a year reads as one shape - where the sprints were, where it
+   went quiet - rather than as twelve separate bars. */
+.chart{position:relative; width:100%; height:200px;}
+.chart svg{display:block; width:100%; height:100%;}
+
+.chart-grid{stroke:var(--border); stroke-width:1; shape-rendering:crispEdges;}
+.chart-axis{fill:var(--text-dim); font-family:var(--mono); font-size:10px; letter-spacing:.02em;}
+.chart-line{
+  fill:none; stroke:var(--stamp); stroke-width:2;
+  stroke-linejoin:round; stroke-linecap:round;
+}
+.chart-dot{fill:var(--bg-elevated); stroke:var(--stamp); stroke-width:1.5;}
+.chart-dot.zero{opacity:.4;}
+.chart-cursor{stroke:var(--stamp); stroke-width:1; stroke-dasharray:3 3; opacity:0;}
+.chart-cursor.on{opacity:.5;}
+.chart-focus{opacity:0;}
+.chart-focus.on{opacity:1;}
+
+/* Draw-in: the path carries pathLength="1", so the dash maths works at
+   any width without having to measure the path first. */
+.chart-line.draw{stroke-dasharray:1; stroke-dashoffset:1;}
+.chart-line.draw.in{stroke-dashoffset:0; transition:stroke-dashoffset .9s cubic-bezier(.3,.7,.3,1);}
+
+.chart-tip{
+  position:absolute; z-index:2; pointer-events:none;
+  padding:5px 8px; border-radius:4px;
+  background:var(--bg); border:1px solid var(--border-light);
+  color:var(--text); font-size:.66rem; letter-spacing:.02em; white-space:nowrap;
+  transform:translate(-50%, -100%); opacity:0; transition:opacity .12s ease;
+}
+.chart-tip.on{opacity:1;}
+.chart-tip b{font-weight:700;}
+.chart-tip span{color:var(--text-dim);}
+
+.year-delta{color:var(--text-dim); font-size:.68rem; margin-left:8px; letter-spacing:.02em;}
+
+/* ---------- legend: hidden by default ----------
+   The eye button in the top-left corner opens it as a floating, map-style
+   key; the eye-slash button inside it (or Esc) hides it again. It floats
+   above the page instead of sitting in it, so the centered layout never
+   moves whether it's open or closed. */
+.legend-toggle, .legend-close{
+  display:flex; align-items:center; justify-content:center; padding:0;
+  color:var(--text-dim); cursor:pointer; border-radius:3px;
+  transition:color .15s ease, border-color .15s ease;
+}
+.legend-toggle:hover, .legend-close:hover{color:var(--text);}
+.legend-toggle svg, .legend-close svg{width:16px; height:16px; display:block;}
+
+.legend-toggle{
+  position:fixed; left:20px; top:20px; z-index:3; width:34px; height:34px;
+  background:var(--bg-elevated); border:1px solid var(--border-light);
+}
+.legend-toggle:hover{border-color:var(--stamp);}
+.page.legend-open .legend-toggle{display:none;}
+
+.legend-panel{
+  display:none; position:fixed; left:20px; top:20px; z-index:3;
+  width:min(220px, calc(100vw - 40px)); max-height:calc(100vh - 40px); overflow-y:auto;
+  padding:10px 16px 18px; background:var(--bg-elevated);
+  border:1px solid var(--border); border-radius:6px;
+  box-shadow:0 10px 30px rgba(0,0,0,.45);
+}
+.page.legend-open .legend-panel{display:block; animation:legend-in .16s ease-out;}
+@keyframes legend-in{
+  from{opacity:0; transform:translateX(-8px);}
+  to{opacity:1; transform:none;}
+}
+@media (prefers-reduced-motion: reduce){ .page.legend-open .legend-panel{animation:none;} }
+
+.legend-header{
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border);
+}
+.legend-title{font-family:var(--display); font-weight:800; font-size:.85rem;}
+.legend-close{width:28px; height:28px; margin-right:-8px; background:none; border:1px solid transparent;}
+.legend-close:hover{border-color:var(--border-light);}
+
+/* The list doubles as the artist picker: picking a row redraws every
+   chart for just that artist, so there's nothing to colour-code any
+   more - only one line is ever on screen. */
+.legend-list{display:flex; flex-direction:column; gap:2px;}
+.legend-item{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  width:100%; padding:7px 9px; background:none; border:0; border-radius:4px;
+  font-family:var(--mono); font-weight:600; font-size:.72rem; letter-spacing:.02em;
+  color:var(--text-dim); text-align:left; cursor:pointer;
+  transition:color .15s ease, background .15s ease;
+}
+.legend-item:hover{color:var(--text); background:rgba(255,255,255,.05);}
+.legend-item.active{
+  color:var(--text); background:rgba(255,255,255,.07);
+  box-shadow:inset 2px 0 0 var(--stamp);
+}
+.legend-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;}
+.legend-count{font-size:.64rem; color:var(--text-dim); font-variant-numeric:tabular-nums; flex-shrink:0;}
+.legend-sep{height:1px; background:var(--border); margin:6px 0;}
+
+/* On narrow windows there's no empty margin beside the page for the eye
+   button, so the page gets a little extra room at the top for it instead
+   of the button sitting on top of the title. */
+@media (max-width:1060px){
+  .page{padding-top:68px;}
+}
+
+.stats-empty{padding:70px 20px; text-align:center; color:var(--text-dim); font-size:.85rem; line-height:1.6;}
+
+/* ---------- skeleton loading (matches index.html's .skel) ---------- */
+@keyframes skel-shimmer{
+  0%{background-position:-360px 0;}
+  100%{background-position:360px 0;}
+}
+.skel{
+  display:inline-block; border-radius:3px; vertical-align:middle; color:transparent;
+  background-color:var(--border-light);
+  background-image:linear-gradient(90deg, var(--border-light) 0px, #5c5c5c 40px, var(--border-light) 80px);
+  background-size:720px 100%;
+  animation:skel-shimmer 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce){ .skel{animation:none;} }
+.chart-skel{display:block; width:100%; height:200px; border-radius:4px;}
+
+@media (max-width:640px){
+  .chart{height:170px;}
+  .chart-skel{height:170px;}
+  .summary-row{gap:22px; padding:16px 18px;}
+  .summary-num{font-size:1.25rem;}
+}

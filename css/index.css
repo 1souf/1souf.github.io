@@ -1,0 +1,2352 @@
+/* =====================================================================
+   index.css — every style rule for index.html (the archive app).
+   Loaded by index.html with <link rel="stylesheet" href="css/index.css">.
+   ===================================================================== */
+:root{
+  --player-h:84px;     /* height of the fixed player bar */
+  /* Breathing room between the page's last content and the player bar.
+     The bar floats --shell-gap above the window edge now, so this has to
+     clear that gap plus the same ~20px of air the docked bar left. */
+  --player-gap:32px;
+  /* Width of the docked panel. Everything that has to line up with its right
+     edge reads this - the panel, the player bar's left edge, the off-canvas
+     drawer's parked position - so the three can't drift apart. */
+  --sidebar-w:210px;
+  /* Floating shell: every chrome surface (sidebar, top bar, player bar,
+     queue panel) is its own rounded rectangle sitting --shell-gap in from
+     the window edge and from each other, on top of the --shell backdrop.
+     The gaps are what make the panels read as separate panes instead of
+     one edge-to-edge frame. */
+  --shell-gap:12px;
+  --panel-radius:20px;
+  /* Width of the queue drawer: a full-height pane docked on the right, the
+     mirror of the sidebar. 300px - down from the 380px it used to be, but
+     not so thin that track titles get chopped. The bar never moves for it:
+     the drawer stops 12px above the bar instead (see body.has-player
+     .queue-drawer). */
+  --queue-w:300px;
+  --panel-border:rgba(255,255,255,.07);
+  --panel-shadow:0 14px 34px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.3);
+  /* How far the floating chrome glass (search pill, sidebar, player bar,
+     queue drawer) is dimmed on top of its 86% panel fill. One number for
+     all four so they stay the same tone; raise it to darken them together. */
+  --glass-dim:.3;
+  /* How much the floating chrome glass frosts what is behind it. Also one
+     number for all four panes. It used to be 22px, which smeared any cover
+     that scrolled underneath into a flat wash - the 86% fill plus the veil
+     already let only ~10% of the backdrop through, and at 22px that 10%
+     carried no colour at all, so a bright pink sleeve read as plain grey.
+     6px keeps the fill soft (no crisp artwork edges, still clearly glass)
+     but lets the cover's own colour and shapes show through. */
+  --glass-blur:6px;
+  /* How long a surface takes to fade to a new album theme. Lives here
+     rather than only in the JS-injected rule below so that surfaces which
+     own their own transition (the mobile drawer) can reuse the same value
+     instead of hardcoding 650ms a second time. */
+  --theme-transition:650ms;
+  --bg:#111111;
+  --bg-rgb:17,17,17;
+  --bg-elevated:#1b1b1b;
+  --bg-elevated-rgb:27,27,27;   /* --bg-elevated as a triplet, for translucent surfaces */
+  --sidebar:#0c0c0c;
+  --sidebar-rgb:12,12,12;
+  /* The two shell tones. --shell is the canvas the floating panels sit on
+     (a touch darker than --bg so the panels lift off it), --panel is the
+     surface those panels are painted in. Both are in THEME_VARS and are
+     derived per album in __deriveThemeFromHex, so the whole frame tints
+     with the album like everything else. */
+  --shell:#0b0b0b;
+  --shell-rgb:11,11,11;
+  --panel:#181818;
+  --panel-rgb:24,24,24;
+  --paper:#f2f2f2;
+  --text:#f2f2f2;
+  --text-dim:#969696;
+  --stamp:#ffffff;
+  --stamp-dim:#555555;
+  --active-line:#ffffff;
+  --stamp-fixed:#ffffff;    /* never touched by the album theme */
+  --hazard:#e0e0e0;
+  --border:#2a2a2a;
+  --border-light:#3d3d3d;
+  --mono:-apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --display:-apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; background:var(--shell); color:var(--text);
+  font-family:var(--mono); font-weight:600; -webkit-font-smoothing:antialiased;
+}
+html{scrollbar-color:var(--border-light) transparent;}
+a{color:inherit;}
+::selection{background:#203da0, color:#111111;}
+::-webkit-scrollbar{width:10px; height:10px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border-light); border:2px solid var(--bg);}
+:focus-visible{outline:2px solid var(--stamp); outline-offset:2px;}
+
+.app{display:flex; height:100vh; height:100dvh; overflow:hidden;}
+
+/* ---------- sidebar / tab list ---------- */
+/* Floating panel: inset from the window on every side it touches, rounded,
+   with its own hairline edge and shadow so it reads as a pane sitting over
+   the --shell backdrop rather than a full-height column welded to the
+   content. The margin is the gap; the player bar's left edge lines up with
+   the panel's right edge via --sidebar-w + 2 * --shell-gap. */
+.sidebar{
+  position:relative; width:var(--sidebar-w); flex-shrink:0;
+  margin:var(--shell-gap) 0 var(--shell-gap) var(--shell-gap);
+  /* The search pill's glass, to the letter: the panel colour at 86% over
+     the shared --glass-blur, plus the shared --glass-dim black veil that
+     pulls all three chrome bars down to the same darker tone. It used to
+     be the solid --panel colour, which read brighter than the pill over
+     the dark shell - and 94% still read a shade lighter, because the
+     pill's 14% of shell showing through is what darkens it. */
+  background-color:rgba(var(--panel-rgb),.86);
+  background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
+  backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur));
+  border:1px solid var(--panel-border);
+  border-radius:var(--panel-radius);
+  box-shadow:var(--panel-shadow);
+  display:flex; flex-direction:column; overflow:hidden;
+  /* width/left are the collapse/expand and the drawer slide. The three
+     colour properties are restated because the album-theme script injects
+     its own `transition: background-color, color, border-color` rule for
+     .sidebar into <head> at runtime - after this stylesheet - and the
+     shorthand replaces this whole list on equal specificity, which is what
+     made the rail snap instead of animate. */
+  transition: width .22s cubic-bezier(.25,.85,.35,1), left .2s ease,
+              background-color var(--theme-transition) ease,
+              color var(--theme-transition) ease,
+              border-color var(--theme-transition) ease;
+  /* Above the queue dimmer (76) like the player bar and the search pill, so
+     the panel stays lit and usable while the queue is open; under the
+     drawer (79). */
+  z-index:78;
+}
+/* Dims the page behind the off-canvas drawer so there is always somewhere
+   to tap that gets you back out of it. Desktop never shows it. */
+.sidebar-backdrop{
+  display:none; position:fixed; inset:0; z-index:39;
+  background:rgba(0,0,0,.55); opacity:0; pointer-events:none;
+  transition:opacity .2s ease;
+}
+/* Top-right of the panel. Purely a control in waiting for now - the panel
+   is always docked on desktop, so there is nothing for it to collapse yet.
+   On the drawer layout it is the button that shuts the menu. */
+.sidebar-close{
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  width:32px; height:32px; padding:0; margin:-4px -6px -4px 0;
+  background:none; border:none; border-radius:3px; color:var(--text-dim);
+  cursor:pointer;
+  /* margin is in the list so the -6px optical pull eases back to 0 as the
+     panel collapses - the toggle slides in with the panel's right edge
+     instead of snapping to the middle of the row. */
+  transition:color .15s ease, background .15s ease,
+             margin .22s cubic-bezier(.25,.85,.35,1);
+}
+.sidebar-close:hover{color:var(--text); background:rgba(255,255,255,.07);}
+.sidebar-close svg{width:19px; height:19px; display:block;}
+/* Back / forward pair, top-left of the panel - the trail's replacement now
+   that the breadcrumb is gone. Same 32px square and glyph weight as the
+   toggle opposite it, and the -4px pull on the pair's margin puts the first
+   arrow on the same x as the nav rows' icons below (10px margin + 10px
+   padding = 20px). Disabled (nothing to go back to) dims to a ghost rather
+   than disappearing, so the row doesn't jump when history fills up. */
+/* max-width/overflow let the pair be squeezed out to nothing on collapse
+   (the buttons are flex:none, so they get clipped from the right) instead
+   of display:none, which removed them in a single frame and shoved the
+   toggle across the row. */
+.nav-history{display:flex; align-items:center; gap:2px; margin-left:-4px;
+  max-width:66px; overflow:hidden; opacity:1;
+  transition:max-width .22s cubic-bezier(.25,.85,.35,1), opacity .16s ease;}
+.sidebar-nav-btn{
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  width:32px; height:32px; padding:0;
+  background:none; border:none; border-radius:6px; color:var(--text-dim);
+  cursor:pointer; transition:color .15s ease, background .15s ease, opacity .15s ease;
+}
+.sidebar-nav-btn:hover:not(:disabled){color:var(--text); background:rgba(255,255,255,.07);}
+.sidebar-nav-btn:disabled{opacity:.28; cursor:default;}
+.sidebar-nav-btn svg{width:19px; height:19px; display:block;}
+/* No rules between the header, the tabs and the bottom rows: the panel is
+   one continuous surface, and the only line left is the one against the
+   content column. */
+.sidebar-header{padding:20px 18px 8px; transition:padding .22s cubic-bezier(.25,.85,.35,1);}
+/* History arrows on the left, the collapse / close toggle on the right.
+   gap is transitioned too: on collapse it closes to 0 so the toggle keeps
+   sitting on the row's right edge all the way in (see the collapsed block). */
+.header-top-row{display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:32px;
+  transition:gap .22s cubic-bezier(.25,.85,.35,1);}
+
+/* ---------- collapsed rail ----------
+   The header's toggle shrinks the docked panel to an icon column: the
+   labels go, the rows square up around their glyph, and the header keeps
+   only the toggle - which, mirrored, now points the other way. The state
+   is a class on <html> so it can be applied before the first paint (see
+   the inline script in <head>) and so the drawer layout can undo the whole
+   thing in one place.
+   Nothing here is allowed to re-centre a row while the width is still
+   animating. Every rule below either changes something the width
+   transition can carry (padding, margin, gap, max-width) or sets a resting
+   size that the content flows into: the glyph stays at its left padding
+   and the label is squeezed to zero by flex (see .nav-label), so the
+   collapse is the expand played backwards. */
+html.sb-collapsed .sidebar{width:64px;}
+/* 15px right padding keeps the toggle at the x centring it used to give
+   (row 32px wide, button 32px) while letting it stay right-aligned - the
+   alignment that tracks the panel's right edge on the way in. */
+html.sb-collapsed .sidebar-header{padding:20px 15px 8px;}
+html.sb-collapsed .header-top-row{gap:0;}
+/* Three 32px buttons don't fit a 64px rail; the arrows only exist while the
+   panel is wide enough to carry them. */
+html.sb-collapsed .nav-history{max-width:0; opacity:0;}
+html.sb-collapsed .sidebar-close{margin:-4px 0;}
+/* Left-aligned, not centred: 10px padding -> 11px is the 1px the glyph
+   gains moving from the 188px row into the 42px rail row (where centring
+   it in 42px puts a 20px glyph at 11px), so it eases across instead of
+   leaping to the middle of the full-width row first. */
+html.sb-collapsed .nav-item{padding:11px 0 11px 11px;}
+/* Same treatment for the pill: the label is squeezed out by the flex row
+   (see .nav-label), so all that's left is the play glyph in a 44px red
+   square. */
+html.sb-collapsed .yt-pill{padding:11px 0 11px 11px;}
+/* Mirrored, the panel-with-a-left-chevron becomes panel-with-a-right. */
+html.sb-collapsed .sidebar-close svg{transform:scaleX(-1);}
+
+/* Plain tab list. This used to be the two-pane artist/album tree; the
+   artists no longer live in the sidebar at all, so all that's left is the
+   row-per-tab list the rest of the rework will hang off. Rows are a little
+   bigger than the old artist list - there's room now that names are gone.
+   Rows are inset and rounded so the selected one reads as a pill sitting
+   in the panel rather than a full-bleed bar against its edge; 10px margin
+   plus 10px padding keeps the icons on the same x they had with the old
+   18px padding + 2px border, so nothing else in the panel moved. The 4px
+   gap is what stops two pills touching: the row's own box is 42px
+   (11 + 20 + 11) and the gap puts the pitch back at 46px, so a hovered row
+   and the selected one above it stay clearly apart. It's a flex `gap`
+   rather than a vertical margin because adjacent margins collapse - two
+   2px margins became one 2px gap. */
+.sidebar-nav{flex:1; overflow-y:auto; padding:10px 0; display:flex; flex-direction:column; gap:4px;}
+.nav-item{
+  display:flex; align-items:center; gap:12px; width:calc(100% - 20px);
+  margin:0 10px; padding:11px 10px; border-radius:8px;
+  background:none; border:none;
+  color:var(--text-dim); font-family:var(--mono); font-size:.9rem; font-weight:600;
+  letter-spacing:.01em; text-align:left; text-decoration:none;
+  cursor:pointer; user-select:none;
+  /* Carries the theme crossfade itself (the runtime theme rule no longer
+     lists .nav-item - it would have replaced this whole shorthand and
+     dropped padding) plus padding for the rail collapse. */
+  transition:color var(--theme-transition) ease,
+             background-color var(--theme-transition) ease,
+             border-color var(--theme-transition) ease,
+             padding .22s cubic-bezier(.25,.85,.35,1);
+}
+.nav-item svg{width:20px; height:20px; flex:none; display:block;}
+/* The row's text. min-width:0 + overflow:hidden let the flex row squeeze the
+   label to nothing as the panel narrows, clipping the text at its right
+   edge in step with the width transition - the reveal on expand played
+   backwards. It is clipped, not display:none, so the row keeps its
+   accessible name in the rail. */
+.nav-label{min-width:0; overflow:hidden; white-space:nowrap;}
+/* Hover/active pills are a white wash rather than --bg-elevated: the panel
+   itself already sits at the elevated tone, so a tone-on-tone pill would
+   vanish into the surface. */
+.nav-item:hover{color:var(--text); background:rgba(255,255,255,.06);}
+.nav-item.active{color:var(--text); background:rgba(255,255,255,.09);}
+/* The active tab's glyph stays pure white, like the old section labels -
+   it never picks up the album theme's accent. */
+.nav-item.active svg{color:var(--stamp-fixed);}
+
+/* "More" is a drawer, not a tab: no data-tab, so the nav's click handler
+   ignores it and setActiveTab never marks it. It only opens and closes the
+   rows nested under it. Its ⋯ shares the existing .nav-glyph box further
+   down, which is what keeps this label on the same x as every other one. */
+/* Two classes deep because `.nav-item svg` pins every glyph in a row at 20px,
+   and this one has to stay small enough to read as a caret rather than a
+   third tab glyph. The path itself points right, so the resting state is a
+   quarter turn clockwise (down = "there's more under here") and opening it
+   turns the other way, to point up at the row you came from. */
+.nav-item .nav-caret{
+  width:14px; height:14px; flex:none; margin-left:auto;
+  transform:rotate(90deg);
+  transition:transform .18s ease, color .15s ease;
+}
+.nav-group-toggle[aria-expanded="true"] .nav-caret{transform:rotate(-90deg);}
+.nav-group-toggle:hover .nav-caret{color:var(--text);}
+/* Only while the drawer is shut. One of its three tabs is the page you're
+   on and its own row is out of sight, so the toggle wears the same pill the
+   active row would have worn - and drops it the instant the drawer opens,
+   because then the real row is right there doing that job. */
+.nav-group-toggle.has-active{color:var(--text); background:rgba(255,255,255,.09);}
+/* Matches `.nav-item.active svg`: on the pill the glyph goes pure white with
+   the label rather than staying grey. */
+.nav-group-toggle.has-active .nav-glyph{color:var(--stamp-fixed);}
+/* Same 4px rhythm as the tab list itself. The rows are not indented - the
+   caret on the toggle is the whole nesting cue, and keeping the icons on the
+   same x as Home and Artists is what makes them read as siblings. */
+.nav-group{display:flex; flex-direction:column; gap:4px;}
+.nav-group[hidden]{display:none;}
+/* The rail has no labels to nest under, so the caret would only crowd the
+   dots. */
+html.sb-collapsed .nav-caret{display:none;}
+
+/* ---------- bottom rows: reload, statistics, info ----------
+   Same rows as the tabs, stacked at the foot of the panel. All three are
+   ordinary controls; the info row opens the same centred modal the
+   description and changelog entries use (see .desc-modal). */
+/* The drawer runs to the bottom of the screen on phones, so the last row
+   keeps clear of the home indicator. */
+.sidebar-tools{flex:none; display:flex; flex-direction:column; gap:4px; padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));}
+.sidebar-tools .nav-item:disabled{opacity:.55; cursor:default;}
+.sidebar-tools .nav-item.spinning{color:var(--text);}
+
+/* The YouTube pill: the one coloured control in the panel, and the only row
+   in it that leaves the site. Brand red rather than another grey row, with a
+   lighter top edge so it reads as something you press and a soft glow
+   underneath so it sits on the surface instead of being painted into it.
+   Same box as a .nav-item (10px inset, 11px padding, 8px radius) so it lines
+   up with the rows above and below it. */
+.yt-pill{
+  display:flex; align-items:center; gap:12px;
+  /* No extra bottom margin: the group's own 4px gap is the whole space, so
+     the step down to Updates matches Updates -> Reload exactly. */
+  width:calc(100% - 20px); margin:0 10px; padding:11px 10px;
+  border-radius:8px; text-decoration:none;
+  background:linear-gradient(180deg, #ff2b52 0%, #ff0033 62%, #e6002e 100%);
+  /* The inset line is the pill's own top edge; the drop shadow is only there
+     to lift it a hair off the surface, so it stays short and faint. */
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 2px 6px -3px rgba(255,0,51,.4);
+  color:#fff; font-family:var(--mono); font-size:.9rem; font-weight:700;
+  letter-spacing:.01em; user-select:none;
+  transition:filter .15s ease, box-shadow .15s ease, transform .1s ease,
+             padding .22s cubic-bezier(.25,.85,.35,1);
+}
+.yt-pill:hover{
+  filter:brightness(1.07);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26), 0 3px 9px -3px rgba(255,0,51,.55);
+}
+.yt-pill:active{transform:translateY(1px);}
+.yt-pill:focus-visible{outline:2px solid #fff; outline-offset:2px;}
+.yt-pill svg{width:20px; height:20px; flex:none; display:block;}
+
+/* The reload row keeps the character glyph the old button used rather than
+   a stroke icon. Its ink is only ~0.65em tall, and the circle it draws is
+   smaller than the ring on the info icon (r 9.25 + 1 stroke = 17.5px in the
+   same 20px box), so the em size is set above the box: 1.46rem lands the
+   glyph's circle at that same 17.5px. */
+.nav-glyph{
+  width:20px; height:20px; flex:none; display:flex;
+  align-items:center; justify-content:center;
+  font-size:1.46rem; line-height:1; font-weight:400;
+  /* The glyph's own stroke is thinner than the 2px stroke on the icons
+     beside it; a hairline outline brings it up to the same weight without
+     changing its size. */
+  -webkit-text-stroke:0.3px currentColor;
+}
+
+/* ---------- main / case file ---------- */
+.main{flex:1; overflow-y:auto; position:relative;}
+.menu-btn{
+  display:none; width:100%; text-align:left; background:var(--bg); color:var(--text);
+  border:none; border-bottom:1px solid var(--border); padding:14px 18px;
+  font-family:var(--mono); font-size:.8rem; cursor:pointer; position:sticky; top:0; z-index:15;
+}
+.demo-banner{
+  background:var(--hazard); color:#111111; font-size:.74rem; padding:9px 18px;
+  display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center;
+}
+.demo-banner b{text-transform:uppercase; letter-spacing:.04em;}
+
+/* ---------- search bar ---------- */
+/* The search field is the whole top bar now that the breadcrumb is gone, and
+   there is no second pill around it either: one floating capsule centred
+   over the content, on the same translucent panel surface as the rest of the
+   chrome, as big as the field itself. The wrap is the sticky slot that
+   keeps it hovering over the page as it scrolls beneath; the .search-bar
+   inside is only the flex row of icon, input and clear button, filling the
+   capsule edge to edge with no surface of its own. Being only as wide as
+   the capsule leaves the top of the page open on either side.
+   The glass itself (fill + blur) lives on the ::after layer rather than on
+   the wrap. The results list is a descendant of the wrap, and Chrome
+   composites a backdrop-filter element's descendants in the filter's own
+   render surface - a horizontally scrolling row of artist cards in the page
+   behind (the Home shelf) then painted straight over the open results
+   dropdown on a phone. Keeping the filter on a sibling layer the dropdown
+   does not live inside leaves the list in the normal stacking order, where
+   z-index 25 already puts it above the page. */
+.search-bar-wrap{
+  /* z-index 78: the same chrome layer as the sidebar and the player bar -
+     above the queue dimmer (76) so the field and its results stay lit and
+     usable while the queue is open, below the queue drawer (79). */
+  position:sticky; top:var(--shell-gap); z-index:78;
+  width:min(500px, calc(100% - var(--shell-gap) * 2));
+  margin:var(--shell-gap) auto 0;
+  /* Transparent: it only reserves the 1px the hairline takes up, keeping
+     the pill at 51px. The line itself is painted on the glass layer below,
+     which is the only layer that reaches the capsule's outer edge. */
+  border:1px solid transparent;
+  border-radius:999px;
+  box-shadow:var(--panel-shadow);
+}
+/* The capsule's glass: panel fill plus the frosted blur, in its own layer
+   below the tint and the content. `z-index:-2` puts it under ::before.
+   inset:-1px rather than 0: an absolutely positioned box is laid out in
+   the padding box, so inset:0 stopped at the inner edge of the border and
+   left the 1px ring with no fill and no blur under it - the page behind
+   showed through raw there, reading as a lighter halo around the capsule
+   whenever the bar floated over artwork. The hairline is drawn on top of
+   the glass as an inset ring instead of as the wrap's border. */
+.search-bar-wrap::after{
+  content:""; position:absolute; inset:-1px; z-index:-2; pointer-events:none;
+  border-radius:inherit;
+  background-color:rgba(var(--panel-rgb),.86);
+  background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
+  backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur));
+  box-shadow:inset 0 0 0 1px var(--panel-border);
+  transition:background-color var(--theme-transition) ease, box-shadow .3s ease;
+}
+/* On an artist page the capsule wears the artist's own colour while their
+   banner is still behind it, so the band reads as running up behind the bar
+   rather than stopping at a seam under it. Once the band has scrolled past,
+   the class comes off and the usual blur is back.
+   A pseudo-element rather than a background swap, because opacity is the one
+   part of this that can fade - and `z-index:-1` still paints it above the
+   glass layer but under the search field.
+   --artist-tint is published on <html> by applyArtistBanner(). */
+.search-bar-wrap::before{
+  content:""; position:absolute; inset:-1px; z-index:-1; pointer-events:none;
+  border-radius:inherit;
+  background:rgb(var(--artist-tint, 120 120 120) / .45);
+  opacity:0; transition:opacity .3s ease;
+}
+.search-bar-wrap.artist-tinted::before{opacity:1;}
+/* The tint reaches the capsule's own edge as well, so the rounded outline
+   changes with the fill instead of staying neutral grey. */
+.search-bar-wrap.artist-tinted::after{box-shadow:inset 0 0 0 1px rgb(var(--artist-tint, 120 120 120) / .5);}
+/* The field wears the artist's ink while the bar is tinted: the accent
+   itself is a mid-tone and only reached ~3:1 against the dark wash, so the
+   icon, the placeholder and the clear button use --artist-ink (the same hue
+   lifted almost to the top of the range). Only while tinted: everywhere
+   else these rules don't exist. */
+.search-bar-wrap.artist-tinted .search-bar > svg{color:rgb(var(--artist-ink, 225 225 235) / .82);}
+.search-bar-wrap.artist-tinted .search-input::placeholder{color:rgb(var(--artist-ink, 225 225 235) / .78);}
+.search-bar-wrap.artist-tinted .search-clear{color:rgb(var(--artist-ink, 225 225 235) / .82);}
+/* Focus still wins over the tint - the white edge is the site's own cue.
+   Both rules sit after the tint rules so they win on equal specificity. */
+.search-bar-wrap:focus-within::after{box-shadow:inset 0 0 0 1px var(--stamp-fixed);}
+.search-bar-wrap:focus-within .search-bar > svg{color:var(--stamp-fixed);}
+
+/* 49px inside the capsule's 1px border keeps the whole pill at 51px - the
+   height the old outer bar had. */
+.search-bar{
+  position:relative;
+  display:flex; align-items:center; gap:12px; width:100%;
+  min-height:49px; padding:0 20px;
+}
+.search-bar > svg{width:18px; height:18px; color:var(--text-dim); flex-shrink:0;}
+.search-input{
+  flex:1; min-width:0; background:none; border:none; outline:none;
+  color:var(--text); font-family:var(--mono); font-weight:500; font-size:.95rem;
+}
+.search-input::placeholder{color:var(--text-dim);}
+.search-clear{
+  display:none; align-items:center; justify-content:center; flex-shrink:0;
+  background:none; border:none; color:var(--text-dim); cursor:pointer; padding:2px;
+  transition:color .15s ease;
+}
+.search-clear:hover{color:var(--text);}
+.search-clear svg{width:15px; height:15px; display:block;}
+.search-bar.has-value .search-clear{display:inline-flex;}
+
+.search-results{
+  display:none;
+  position:absolute; top:calc(100% + 8px); left:0; right:0;
+  max-height:35vh; overflow-y:auto; overscroll-behavior:contain;
+  background:var(--panel); border:1px solid var(--panel-border); border-radius:14px;
+  box-shadow:0 14px 34px rgba(0,0,0,.5);
+  z-index:25;
+}
+.search-results.open{display:block;}
+.search-result-item{
+  display:flex; align-items:center; gap:10px; padding:9px 12px;
+  cursor:pointer; border-bottom:1px solid var(--border);
+}
+.search-result-item:last-child{border-bottom:none;}
+.search-result-item:hover{background:rgba(255,255,255,.05);}
+.search-result-item.no-file{opacity:.55;}
+.search-result-cover{
+  width:32px; height:32px; border-radius:4px; flex-shrink:0;
+  background:var(--sidebar); object-fit:cover;
+}
+.search-result-text{min-width:0; flex:1;}
+.search-result-name{
+  font-size:.8rem; color:var(--text); font-weight:500;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.search-result-name span{color:var(--text-dim); font-weight:400;}
+.search-result-meta{
+  font-size:.68rem; color:var(--text-dim); margin-top:2px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.search-result-goto{
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  width:26px; height:26px; border-radius:4px;
+  background:none; border:none; color:var(--text-dim); cursor:pointer;
+  transition:color .15s ease, background .15s ease;
+}
+.search-result-goto:hover{color:var(--stamp-fixed); background:rgba(255,255,255,.07);}
+.search-result-goto svg{width:15px; height:15px; display:block;}
+.search-result-empty{padding:14px 12px; font-size:.78rem; color:var(--text-dim);}
+
+/* The Pillowcase status has no dot and no link any more - it's a word in the
+   info panel's counters row, so the only thing that changes with its state
+   is that word (dim while probing, full text once there's an answer). */
+
+.case-file{padding:20px 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+/* The bar is display:none until something has been played, so reserving
+   its height on every album page left ~104px of dead scroll at the bottom.
+   .has-player is toggled by a MutationObserver on the player's style. */
+body:not(.has-player) .case-file{padding-bottom:var(--player-gap);}
+/* ---------- home ----------
+   Four rows of cards, then the Highlights shelf at the bottom.
+   --home-card is the square art size and
+   --home-row-gap the space between the shelves: sizeHomeRows() sets both
+   from the measured page, keeping the covers small enough to read a shelf
+   at a glance. --home-pad-top is the air between the top bar and the first
+   thing on the page. */
+.home{
+  --home-card:200px;
+  --home-row-gap:42px;
+  --home-pad-top:20px;
+  padding:var(--home-pad-top) 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));
+}
+body:not(.has-player) .home{padding-bottom:var(--player-gap);}
+.home-row + .home-row{margin-top:var(--home-row-gap);}
+/* Title on the left, the row's scroll arrows on the right of the same line. */
+.home-row-head{display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 15px;}
+.home-row-title{
+  font-family:var(--display); font-size:1.32rem; font-weight:700; line-height:1.2;
+  letter-spacing:.01em; color:var(--text); margin:0;
+}
+.home-row-nav{display:flex; gap:2px; flex:none;}
+.home-row-nav[hidden]{display:none;}
+.row-nav-btn{
+  width:30px; height:30px; padding:0; border:none; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:none; color:var(--text); cursor:pointer;
+  transition:color .15s ease, background .15s ease, opacity .15s ease;
+}
+.row-nav-btn svg{width:19px; height:19px; display:block;}
+.row-nav-btn:hover:not(:disabled){background:var(--bg-elevated);}
+/* The direction you can't go any further in is the dim one; the other stays
+   bright, so which way there's more to see reads at a glance. */
+.row-nav-btn:disabled{color:var(--text-dim); opacity:.3; cursor:default;}
+/* The padding/margin pair leaves room for the cover's shadow inside the
+   scroll box (overflow-x:auto clips both axes) without changing the row's
+   height. */
+.home-row-scroller{
+  display:flex; gap:18px; overflow-x:auto;
+  padding:8px 0 10px; margin:-8px 0 -10px;
+  scrollbar-width:thin;
+}
+.home-card{
+  flex:0 0 auto; width:var(--home-card); padding:0; border:none; background:none;
+  font-family:inherit; color:inherit; text-align:left; cursor:pointer;
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+}
+.home-card-art{
+  position:relative; width:var(--home-card); height:var(--home-card);
+  border-radius:7px; background:var(--bg-elevated);
+  box-shadow:0 4px 14px rgba(0,0,0,.4);
+  transition:box-shadow .15s ease;
+}
+/* Hover lifts the shadow rather than the cover: a cover that grew on hover
+   made the row jump, and the play badge already says it's clickable. */
+.home-card:hover .home-card-art,
+.home-card:focus-visible .home-card-art{box-shadow:0 8px 22px rgba(0,0,0,.55);}
+/* No overflow:hidden here - the play badge sits on the corner and would be
+   clipped by it, especially on the round artist covers - so the picture
+   clips itself instead. */
+.home-card-art img{width:100%; height:100%; object-fit:cover; display:block; border-radius:inherit;}
+.home-card-fallback{
+  width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center;
+  font-size:.62rem; letter-spacing:.05em; color:var(--text-dim); text-align:center; padding:10px;
+}
+/* Artist cards are round; the colour + initial fallback fills the circle
+   until (or instead of) a profile picture loading over it. */
+.home-artist-art{border-radius:50%;}
+.home-card-avatar{
+  width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center;
+  background-size:cover; background-position:center; background-repeat:no-repeat;
+  font-size:2.2rem; font-weight:700; color:rgba(255,255,255,.85); text-transform:uppercase;
+  user-select:none;
+}
+/* The player bar's own play glyph, parked on the cover. It is a control of
+   its own: clicking it starts playback without opening the card, and on the
+   card that's playing right now it turns into a pause button.
+
+   It rises into place rather than just appearing: it waits a few pixels low
+   and transparent, and hovering slides it up as it fades in. Leaving runs the
+   same move backwards, a touch faster - the browser uses the transition
+   declared on the rule the element is moving *to*, so the resting rule's
+   timings are the exit and the hover rule's are the entrance. `pointer-events`
+   travels with the fade, so the invisible badge can never take a click that
+   was meant for the card under it. */
+.home-card-play{
+  position:absolute; right:7px; bottom:7px;
+  width:38px; height:38px; color:#fff;
+  filter:drop-shadow(0 1px 4px rgba(0,0,0,.7));
+  opacity:0; transform:translateY(9px);
+  pointer-events:none; cursor:pointer;
+  transition:opacity .12s ease-in, transform .12s ease-in;
+}
+.home-card-play svg{width:100%; height:100%; display:block;}
+.home-card:hover .home-card-play,
+.home-card:focus-visible .home-card-play,
+.more-album-card:hover .home-card-play,
+.more-album-card:focus-visible .home-card-play{
+  opacity:1; transform:translateY(0); pointer-events:auto;
+  transition:opacity .16s cubic-bezier(.22,.61,.36,1), transform .16s cubic-bezier(.22,.61,.36,1);
+}
+/* A touch screen has no hover to reveal it with, so there the badge just
+   stays put - otherwise the covers would have no affordance at all. */
+@media (hover:none){
+  .home-card-play{opacity:.9; transform:none; pointer-events:auto;}
+}
+/* Same badge, no travel: it still fades, it just doesn't slide. */
+@media (prefers-reduced-motion: reduce){
+  .home-card-play,
+  .home-card:hover .home-card-play,
+  .home-card:focus-visible .home-card-play,
+  .more-album-card:hover .home-card-play,
+  .more-album-card:focus-visible .home-card-play{transform:none; transition:opacity .12s linear;}
+}
+.home-card-name{
+  margin-top:10px; font-size:.86rem; font-weight:600; line-height:1.3; color:var(--text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.home-card:hover .home-card-name{color:var(--stamp-fixed);}
+.home-card-meta{
+  margin-top:2px; font-size:.72rem; color:var(--text-dim);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+/* The artist name inside a caption is a link. The underline is the only
+   thing that says so - the rest of the line is static text that still opens
+   the card - so it has to appear on hover and nothing else. No colour
+   change: brightening it to full white made the whole caption jump. */
+.home-card-artist{cursor:pointer;}
+.home-card-artist:hover{text-decoration:underline; text-underline-offset:2px;}
+/* A round picture reads as a portrait, so its caption sits under the middle
+   of it rather than hanging off the left edge like an album's does. The
+   Artists tab squares its portraits off, so there the caption goes back to
+   the album's left alignment. */
+.home-row-artists .home-card-name,
+.home-row-artists .home-card-meta{text-align:center;}
+.home-row-empty{font-size:.78rem; color:var(--text-dim);}
+
+/* ---------- artists tab ----------
+   The Home shelf's artist cards, laid out as a grid that wraps rather than
+   a row that scrolls. No headline: the sidebar tab already names the page. */
+.artists-page{padding:20px 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+body:not(.has-player) .artists-page{padding-bottom:var(--player-gap);}
+/* Never more than six across, however wide the window gets - a seventh
+   column would just make every card smaller than it needs to be. Below that
+   the count steps down with the column so the captions keep fitting. */
+.artists-grid{
+  display:grid;
+  grid-template-columns:repeat(6, minmax(0, 1fr));
+  gap:30px 18px;
+}
+@media (max-width:1330px){ .artists-grid{grid-template-columns:repeat(5, minmax(0, 1fr));} }
+@media (max-width:1170px){ .artists-grid{grid-template-columns:repeat(4, minmax(0, 1fr));} }
+@media (max-width:1000px){ .artists-grid{grid-template-columns:repeat(3, minmax(0, 1fr));} }
+/* Cards fill their column instead of being a fixed square, so the grid can
+   fit whatever the window allows. */
+.artists-grid .home-card{width:auto;}
+.artists-grid .home-card-art{width:100%; height:auto; aspect-ratio:1 / 1;}
+/* Square portraits here rather than the shelf's circles - same 7px corner as
+   every album cover, so the tab reads as a wall of covers. */
+.artists-grid .home-artist-art{border-radius:7px;}
+
+/* ---------- all releases ----------
+   The whole catalogue on one page: every album, comp and edit as a single
+   wall of covers, ordered by artist A to Z and then by album name A to Z.
+   No headings between artists - the artist is on each card's caption, the
+   same as the Home shelves. Same cards as Home at the same size, laid out
+   as a wrapping grid rather than a shelf. */
+.releases-page{padding:20px 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+body:not(.has-player) .releases-page{padding-bottom:var(--player-gap);}
+/* Eight across at full width, stepping down as the window narrows so the
+   covers never shrink past a readable size. The drawer layout below drops
+   to its own auto-fill rule instead. */
+.releases-grid{display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:26px 18px;}
+@media (max-width:1500px){ .releases-grid{grid-template-columns:repeat(7, minmax(0, 1fr));} }
+@media (max-width:1280px){ .releases-grid{grid-template-columns:repeat(6, minmax(0, 1fr));} }
+@media (max-width:1080px){ .releases-grid{grid-template-columns:repeat(5, minmax(0, 1fr));} }
+@media (max-width:900px){ .releases-grid{grid-template-columns:repeat(4, minmax(0, 1fr));} }
+.releases-grid .home-card{width:auto;}
+.releases-grid .home-card-art{width:100%; height:auto; aspect-ratio:1 / 1;}
+.releases-empty{font-size:.78rem; color:var(--text-dim);}
+
+/* ---------- one artist's page ----------
+   Same paper-and-stamp furniture as an album page: a portrait where the
+   album cover sits, the name where the album title sits, and the counts
+   where the album's meta line sits. Below it the catalogue, split by the
+   sheet's own dividers so comps and edits each get their own block. */
+.artist-page{padding:20px 44px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+body:not(.has-player) .artist-page{padding-bottom:var(--player-gap);}
+.artist-head{position:relative; isolation:isolate; display:flex; gap:30px; align-items:stretch; flex-wrap:wrap; margin-bottom:30px;
+  /* Named so the bio can ask how wide the header itself is: the sidebar eats
+     a variable slice of the window, so a viewport breakpoint would drop the
+     note to its own row at the wrong size. */
+  container-type:inline-size; container-name:artisthead;}
+/* One flat band of the artist's colour (--artist-tint, the average of their
+   picture, set from JS). It used to be two ellipses anchored top-left, which
+   read as a spotlight sitting behind the portrait rather than as the page's
+   colour.
+   The colour itself is painted by .artist-wash, a viewport-fixed layer at
+   the very back of the page (see below), so the band runs full-bleed to the
+   window's top and left edges - up behind the search pill and the shell's
+   top strip, and out behind the floating sidebar - instead of stopping at
+   the content column's corner. This element is only the band's geometry in
+   the page: from the top of the column, past the header, ending inside the
+   gap before the first section (--artist-fade is that gap - the head's 30px
+   bottom margin collapses with the section's 34px top margin - so `bottom`
+   is derived from it and the wash is always gone exactly where Comps
+   starts). JS reads its rect to size the wash (syncArtistWash). */
+.artist-banner, .artist-wash{
+  --artist-fade:34px;
+  /* How far past the header's bottom edge the colour stays solid before
+     the fade begins. 0 started the fade right on the portrait's edge; a
+     few pixels under it reads as the band carrying on past the picture. */
+  --artist-fade-hold:12px;
+}
+.artist-banner{
+  position:absolute; z-index:0; pointer-events:none;
+  /* Sits on the page's own padding box, so the box reaches both edges of
+     the content column instead of stopping at the gutters. */
+  left:-44px; right:-44px; top:-20px; bottom:calc(-1 * var(--artist-fade));
+}
+/* The wash: one flat band on a fixed layer behind the whole shell (the
+   sidebar, main and player all paint above it; main is transparent so the
+   colour shows through). z-index 0 on a fixed element before .app in the
+   DOM puts it under every positioned piece of the page. Its width is the
+   band's right edge (the content column's edge, leaving the scrollbar
+   gutter alone) and its height the band's bottom edge in viewport
+   coordinates, both written by syncArtistWash() on scroll and resize; the
+   top is always the window's top edge, so as the page scrolls the band
+   slides up and out exactly as an in-flow one would. */
+.artist-wash{
+  position:fixed; left:0; top:0; width:0; height:0; z-index:0; pointer-events:none;
+  opacity:0; transition:opacity .5s ease;
+  /* --artist-tint is published on <html> by applyArtistBanner(); the
+     fallback is only for the first frame before the colour arrives. It is
+     deliberately not declared here: a value on the element itself would
+     shadow the inherited root one. */
+  background:linear-gradient(to bottom,
+    rgb(var(--artist-tint, 120 120 120) / .45) 0,
+    rgb(var(--artist-tint, 120 120 120) / .45) calc(100% - var(--artist-fade) + var(--artist-fade-hold)),
+    rgb(var(--artist-tint, 120 120 120) / 0) 100%);
+}
+.artist-wash.is-on{opacity:1;}
+/* Everything in the header paints above the wash. */
+.artist-head > :not(.artist-banner){position:relative; z-index:1;}
+/* Round here, unlike the tab's square plates: this one stands alone next to
+   the name, so it reads as a portrait rather than another cover. */
+.artist-portrait{
+  position:relative; width:168px; height:168px; flex-shrink:0;
+  background:var(--bg-elevated); border-radius:50%; overflow:hidden;
+  box-shadow:0 6px 20px rgba(0,0,0,.45);
+}
+/* The fallback initial has to grow with the plate - the card-sized 2.2rem
+   would look lost in a 168px square. */
+.artist-portrait .home-card-avatar{font-size:3.6rem;}
+.artist-head-col{flex:1 1 240px; min-width:220px; display:flex; flex-direction:column; justify-content:flex-end;}
+.artist-eyebrow{
+  font-size:.66rem; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--text-dim); margin-bottom:4px;
+}
+.artist-name{
+  font-family:var(--display); font-weight:700; font-size:2.4rem; line-height:1.15;
+  letter-spacing:.02em; color:var(--stamp-fixed); padding-bottom:5px;
+}
+.artist-meta{display:flex; gap:18px; flex-wrap:wrap; font-size:.74rem; color:var(--text-dim); margin-top:12px; line-height:16px;}
+.artist-meta b{color:var(--text); font-weight:500;}
+/* The artist's own description, from the Notes cell of their tab's info row.
+   Three lines, then "Read More" - a bio is several paragraphs and the
+   catalogue underneath it is the reason anyone is here. No line-clamp here:
+   a clamp always clips whatever sits past the text, so the button inside the
+   paragraph would vanish and one after it would drop to a line of its own.
+   The text is measured and cut in layoutArtistBio() instead, so the button
+   shares the third line and the block is exactly three lines tall. */
+/* Its own column, on the right, rather than stacked under the meta line:
+   stacked there it made the header taller and, because the name column is
+   bottom-aligned, shoved the name and the counts up with it. As a sibling of
+   that column the header is still the portrait's height, so the name lands
+   where it lands for an artist with no bio at all. Bottom-aligned so the note
+   shares the meta line's baseline instead of floating beside the portrait. */
+.artist-bio{
+  flex:0 1 480px; min-width:250px;
+  align-self:flex-end; margin-left:auto;
+  position:relative; padding-left:18px;
+}
+/* The rule down its edge is the artist's own colour - the same hue the banner
+   is washed with, lifted so a single pixel of it can actually be seen -
+   fading out at the bottom the way the banner does. That is what keeps the
+   note looking like part of this header instead of a card dropped next to it. */
+.artist-bio::before{
+  content:""; position:absolute; left:0; top:2px; bottom:1px; width:1px;
+  background:linear-gradient(to bottom,
+    rgb(var(--artist-accent, 150 150 160) / .9),
+    rgb(var(--artist-accent, 150 150 160) / .05));
+}
+.artist-bio-label{
+  font-family:var(--mono); font-size:.6rem; letter-spacing:.17em;
+  text-transform:uppercase; color:rgb(var(--artist-accent, 150 150 160) / .82);
+  margin:0 0 7px;
+}
+.artist-bio-text{
+  font-size:.82rem; line-height:1.62; color:var(--text-dim); margin:0;
+  /* When the note has a whole row to itself the text would otherwise run the
+     full width of the page - well past a comfortable measure - so it keeps a
+     reading width of its own and leaves the rest of the row empty. */
+  max-width:66ch;
+  /* The cell's paragraph breaks are real newlines - pre-wrap keeps them as
+     breaks instead of collapsing them into spaces. It also means the markup
+     has to put the button straight after the span: any whitespace between
+     the two would render as a line break of its own. */
+  white-space:pre-wrap;
+}
+/* Too narrow for three columns: the note takes the whole row instead of
+   sitting right-aligned in the second one with nothing beside it. Declared
+   after .artist-bio so it wins on source order - same specificity. */
+@container artisthead (max-width: 980px){
+  .artist-bio{flex:1 1 100%; min-width:0; align-self:stretch; margin-left:0;}
+}
+.artist-bio .album-desc-more{margin-left:.6ch;}
+.artist-bio .album-desc-more:hover{color:var(--stamp-fixed);}
+.artist-section{margin-top:34px;}
+.artist-section-head{display:flex; align-items:baseline; gap:10px; margin:0 0 15px;}
+.artist-section-title{
+  font-family:var(--display); font-size:1.32rem; font-weight:700; line-height:1.2;
+  letter-spacing:.01em; color:var(--text); margin:0;
+}
+.artist-section-count{font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim);}
+/* The reveal for a block too tall for one row, sitting where the Home shelves
+   put their arrows: right-aligned in the head. Sized to the same 30px height
+   as those round buttons so it lines up with them optically. */
+.artist-showall{
+  margin-left:auto; align-self:center; flex:none;
+  height:30px; padding:0 13px; border:none; border-radius:999px;
+  background:none; color:var(--text-dim); cursor:pointer;
+  font-family:inherit; font-size:.68rem; font-weight:600;
+  letter-spacing:.09em; text-transform:uppercase;
+  transition:color .15s ease, background .15s ease;
+}
+.artist-showall:hover, .artist-showall:focus-visible{color:var(--text); background:var(--bg-elevated);}
+.artist-showall[hidden]{display:none;}
+/* Cards fill their column, so one rule covers every width. */
+.artist-album-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(148px, 1fr)); gap:26px 18px;}
+.artist-album-grid .home-card{width:auto;}
+.artist-album-grid .home-card-art{width:100%; height:auto; aspect-ratio:1 / 1;}
+.stamp-row{display:flex; gap:30px; align-items:stretch; margin-bottom:24px; flex-wrap:wrap;}
+.header-col{flex:1 1 240px; min-width:220px; display:flex; flex-direction:column; justify-content:flex-end;}
+.cover-mount{position:relative; width:168px; height:168px; flex-shrink:0; background:var(--bg-elevated); border-radius:8px; overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,.45);}
+.cover-mount img{width:100%; height:100%; object-fit:cover; display:block;}
+.cover-fallback{
+  display:flex; align-items:center; justify-content:center; height:100%; text-align:center;
+  font-size:.62rem; color:var(--text-dim); letter-spacing:.06em; padding:14px;
+  background:repeating-linear-gradient(45deg, var(--bg-elevated), var(--bg-elevated) 9px, #23232380 9px, #23232380 18px);
+}
+.stamp-title{
+  display:inline-block;
+  color:var(--stamp-fixed); font-family:var(--display); font-weight:700; font-size:1.9rem;
+  letter-spacing:.03em; padding:5px 0; line-height:1.15;
+}
+/* The avatar in front of ARTIST: is 16px tall, and that's what sets this
+   line's height. Giving every label the same 16px line box keeps their
+   baselines together - at "normal" the plain labels would sit on the top
+   edge of that 16px line while ARTIST: is centred against the avatar, so
+   the two rows of text end up a pixel apart. */
+.file-meta{font-size:.74rem; color:var(--text-dim); margin-top:12px; display:flex; gap:18px; flex-wrap:wrap; line-height:16px;}
+.file-meta b{color:var(--text); font-weight:500;}
+.file-meta-artist{display:inline-flex; align-items:center; gap:5px;}
+/* The artist name on an album page links to that artist's page. The avatar
+   and the name are wrapped in one link, so this restores the 5px gap the
+   wrapper's own display would otherwise collapse. */
+.fm-artist-link{display:inline-flex; align-items:center; gap:5px; cursor:pointer;}
+/* The decoration belongs to the wrapper, but the name inside it is a <b> at
+   --text - so the default currentColor drew a dim grey line under white text.
+   Pin it to the name's own colour instead. */
+.fm-artist-link:hover, .fm-artist-link:focus-visible{text-decoration:underline; text-decoration-color:var(--text);}
+/* The dot between an album's two artist names: fixed white (never themed),
+   pulled in a hair tighter than the flex gap on either side. */
+.fm-sep{color:var(--stamp-fixed); margin:0 -1px;}
+.fm-avatar{
+  width:16px; height:16px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:.55rem; font-weight:700; color:rgba(255,255,255,.85);
+  background-size:cover; background-position:center; background-repeat:no-repeat;
+  text-transform:uppercase; user-select:none;
+}
+
+/* The 50ch cap below is only the fallback: once the case file is on
+   screen, alignDescRowToRuntime() measures the meta line underneath and
+   sets an exact width so the end of "Read More" lands on the same edge
+   as the end of the album's runtime value. */
+.album-desc-row{
+  display:flex; align-items:baseline; gap:8px;
+  margin-top:8px; min-width:0;
+  /* The 100% is load-bearing, not decoration. align-self:flex-start makes
+     the row size to max-content, and max-content here is the whole
+     description (nowrap) plus "Read More" — far wider than the header
+     column once the meta line wraps. Only max-width clamps it, so a bare
+     50ch (527px) punched a ~200px hole through the right edge of the case
+     file at 900-1130px windows and set the page's scroll width. min()
+     keeps the 50ch cap where there's room and folds it back inside the
+     column where there isn't. */
+  max-width:min(50ch, 100%);
+  align-self:flex-start;
+}
+.album-desc{
+  font-size:.76rem; line-height:1.5; color:var(--text-dim);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  min-width:0; flex:1 1 auto;
+}
+.album-desc-more{
+  flex:0 0 auto; padding:0; background:none; border:none;
+  color:var(--text-dim); font-family:var(--mono); font-weight:600;
+  font-size:.7rem; letter-spacing:.04em; text-transform:uppercase;
+  cursor:pointer; white-space:nowrap;
+  transition:color .15s ease;
+}
+.album-desc-more:hover{color:var(--stamp-fixed);}
+
+/* Action pills in the album header. Download is text + icon; the Discord
+   star and the ⋯ are icon-only, so they're fixed 44x44 squares turned into
+   true circles. The .actions .btn qualification is needed because the
+   generic .btn rule further down sets its own padding/border-radius and
+   would otherwise win on source order. */
+.actions .btn.album-menu-btn,
+.actions .btn.album-discord-btn{width:44px; padding:0; border-radius:50%;}
+.actions .btn.album-menu-btn{font-size:1.1rem; line-height:1;}
+.actions .btn svg{width:16px; height:16px; display:block; flex-shrink:0;}
+/* The download glyph only fills 16 of its 24 viewBox units, so at 16px it
+   carries ~2.7px of empty space along its left edge (and the same on its
+   right, which adds to the label gap). Stacked on the pill's 22px padding,
+   that put the icon's ink 25.7px from the left edge while the label ended
+   23px from the right - the pair read as sitting off-centre. Trimming the
+   left padding by that dead margin lines the two edges up, and a slightly
+   tighter gap keeps the icon with the word instead of floating away. */
+.actions .btn.album-download-btn{gap:6px; padding-left:19.33px;}
+
+/* Hidden until the row is hovered/focused (or its own menu is open, via
+   the .force-visible class the JS below adds/removes) so the links
+   column stays quiet until a song is actually being looked at. */
+.link-menu-wrap{
+  position:relative; display:inline-block;
+  opacity:0; pointer-events:none; transition:opacity .12s ease;
+}
+tr:hover .link-menu-wrap,
+.link-menu-wrap:focus-within,
+.link-menu-wrap.force-visible{
+  opacity:1; pointer-events:auto;
+}
+/* The album header's ⋯ has no row to be revealed by, so it's always on. */
+.link-menu-wrap.always-visible{opacity:1; pointer-events:auto;}
+.link-menu-btn{
+  background:none; border:1px solid transparent; color:var(--text-dim);
+  width:26px; height:24px; border-radius:3px; cursor:pointer; font-size:1rem; line-height:1;
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  transition:color .15s ease, border-color .15s ease, background .15s ease;
+}
+.link-menu-btn:hover{color:var(--stamp-fixed); border-color:var(--border-light); background:var(--bg-elevated);}
+.link-menu{
+  display:none; position:fixed; z-index:20; width:188px;
+  background:var(--bg-elevated); border:1px solid var(--border-light); border-radius:4px;
+  padding:5px; box-shadow:0 8px 22px rgba(0,0,0,.45);
+}
+.link-menu.open{display:block;}
+.link-menu-item{
+  display:flex; align-items:center; gap:10px; padding:8px 9px; border-radius:3px;
+  color:var(--text); text-decoration:none; font-size:.78rem; font-weight:500;
+  background:none; border:none; width:100%; text-align:left; cursor:pointer; font-family:inherit;
+  transition:background .12s ease, color .12s ease;
+}
+.link-menu-item:hover{background:var(--bg); color:var(--stamp-fixed);}
+.link-menu-item svg{width:15px; height:15px; flex-shrink:0; display:block; color:var(--text-dim);}
+.link-menu-item:hover svg{color:var(--stamp-fixed);}
+
+.actions{display:flex; align-items:center; gap:10px; margin-top:14px; flex-wrap:wrap;}
+.btn{
+font-family:var(--mono); font-weight:600; font-size:.82rem; letter-spacing:.02em;
+padding:11px 22px;
+border:1px solid var(--border-light); background:var(--bg-elevated);
+color:var(--text);
+border-radius:22px; cursor:pointer; text-decoration:none;
+display:inline-flex; align-items:center; justify-content:center; gap:8px;
+box-shadow:0 4px 16px rgba(0,0,0,.35);
+transition:border-color .15s ease, transform .15s ease;
+}
+.btn:hover{border-color:var(--stamp-fixed);}
+/* The accent that never gets re-themed. --stamp follows the album cover, so
+   a dark cover turned this button into black text on a black pill; the
+   "fixed" white is the one the player bar and the active nav row use. */
+.btn.primary{background:var(--stamp-fixed); border-color:var(--stamp-fixed); color:#111111;}
+.btn.primary:hover{background:#d4d4d4; border-color:#d4d4d4; color:#111111;}
+
+.actions .btn{
+height:44px;
+box-sizing:border-box;
+}
+
+table.manifest{width:100%; border-collapse:collapse; margin-top:0;}
+table.manifest thead th{
+  text-align:left; font-size:.66rem; letter-spacing:.08em; color:var(--text-dim);
+  font-weight:500; border-bottom:1px solid var(--border); padding:9px 10px; text-transform:uppercase;
+}
+table.manifest tbody tr{border-bottom:1px solid var(--border); cursor:pointer;}
+table.manifest tbody tr:hover{background:var(--bg-elevated);}
+table.manifest tbody tr.playing{background:var(--bg-elevated);}
+table.manifest td{padding:12px 10px; vertical-align:top; font-size:.84rem;}
+.num-cell{width:30px; color:var(--text-dim);}
+/* The # cell is also the row's play control: it shows the track number
+   normally and a ▶ while the row is hovered (or the equaliser while this
+   track is the loaded one), and a single click on it starts the track.
+   The padding/negative-margin pair keeps a comfortable 22x22 hit area
+   while the box still takes up the 16x16 line box the plain track number
+   used to occupy - so the numbers stay put and the title column keeps
+   its old width (no shift). */
+.row-play{
+  background:none; border:0;
+  padding:3px; margin:-3px;
+  width:22px; height:22px;
+  display:inline-flex; align-items:center; justify-content:flex-start;
+  font:inherit; color:inherit; cursor:pointer;
+  transition:color .15s ease, transform .15s ease;
+}
+.row-play:hover{color:var(--stamp-fixed);}
+/* Press feedback, copied from the player bar's play button: a slight
+   shrink while the button is held, back on release. transform only, so
+   the track number and the columns never move. */
+.row-play:active{transform:scale(0.94);}
+.row-play:focus-visible{outline:1px solid var(--stamp-fixed); outline-offset:1px;}
+.num-cell .n, .num-cell .p{display:inline-block; width:16px; text-align:left;}
+.num-cell .p{display:none;}
+tr:hover .num-cell .n{display:none;}
+tr:hover .num-cell .p{display:inline-block; color:var(--stamp-fixed);}
+.title-cell .t-name{color:var(--text); font-weight:500;}
+.title-cell .t-new-tag{
+  display:inline-block; vertical-align:middle; margin-left:8px; position:relative; top:-1px;
+  padding:2px 6px; border-radius:3px; background:var(--stamp-fixed);
+  /* Fixed ink, not var(--sidebar): the plate is --stamp-fixed and never
+     moves, so the lettering must not either. --sidebar is in THEME_VARS,
+     which tinted the word to match the album the track sits on. */
+  color:#0c0c0c;
+  font-size:.58rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+}
+/* A slow specular sweep across the NEW plate, the same way a light travels
+   over a glossy card. The plate is pure white, so a highlight band has
+   nowhere to go - white on white is nothing - and the shine is drawn as its
+   opposite instead: a soft band of shade crossing the badge. It sits on top
+   of the plate but disappears over the lettering, because near-black ink has
+   nothing left to darken, which is what makes it read as light passing
+   behind the printed word rather than washing the word out.
+
+   The band is a little over a quarter of the badge wide and parked well off
+   either edge, so the part of the timeline the eye actually sees is only the
+   middle of each cycle - one crossing of about 1.8s, then a wait of twice
+   that before it comes round again. The travel is linear on purpose: an eased
+   curve spends its time bunched up at the two ends, which are both off the
+   badge, so the crossing ends up half as long as the numbers suggest. Both
+   badges share the timing, so a list of them sweeps as one light source
+   instead of a chorus. */
+.title-cell .t-new-tag,
+.changelog-new-tag{position:relative; overflow:hidden;}
+.title-cell .t-new-tag::after,
+.changelog-new-tag::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(105deg,
+    rgba(0,0,0,0) 36%,
+    rgba(0,0,0,.12) 45%,
+    rgba(0,0,0,.22) 50%,
+    rgba(0,0,0,.12) 55%,
+    rgba(0,0,0,0) 64%);
+  transform:translateX(-115%);
+  animation:newTagSweep 7.5s linear infinite;
+}
+@keyframes newTagSweep{
+  0%{transform:translateX(-115%);}
+  45%{transform:translateX(115%);}
+  100%{transform:translateX(115%);}
+}
+/* The plate still reads as NEW without the glint; the motion is decoration. */
+@media (prefers-reduced-motion: reduce){
+  .title-cell .t-new-tag::after,
+  .changelog-new-tag::after{display:none;}
+}
+.title-cell .t-features{color:var(--text-dim); font-size:.76rem; margin-top:2px;}
+/* A name in that line that has a tab behind it. Hovering underlines it and
+   does nothing else: it used to brighten to full white as well, which made
+   the whole line flicker as the pointer crossed it and pulled the eye off the
+   track name above. The underline is enough of a cue on its own. */
+.title-cell .t-features .t-credit{cursor:pointer;}
+.title-cell .t-features .t-credit:hover{text-decoration:underline;}
+/* "YouTube Video" standing in for the old player-bar icon: same line as the
+   artist/features text, with the video-square icon but no underline. */
+.title-cell .t-yt{
+  color:var(--text-dim); text-decoration:none; white-space:nowrap;
+  transition:color .15s ease;
+}
+.title-cell .t-yt:hover{color:var(--stamp-fixed);}
+.title-cell .t-yt svg{
+  width:12px; height:12px; display:inline-block;
+  vertical-align:-2px; margin-right:5px;
+}
+/* Comp pill on a track that was cross-listed out of a comp onto another
+   album. The history: a tiny uppercase outline pill with a ◆ diamond, then
+   a cover thumbnail + underline link, then a soft pill with a tracked
+   "FROM" label. The label was the part that still looked off, so the pill
+   now carries the comp name alone - no label, no icon, no underline and
+   nothing that moves. Hover only lifts the fill and brightens the name;
+   the pill itself is the affordance. */
+.title-cell .t-comp-tag{
+  display:inline-block; max-width:100%; margin-top:5px; padding:3px 10px;
+  background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.07);
+  border-radius:14px; font-family:inherit; text-align:left;
+  font-size:.68rem; font-weight:600; letter-spacing:.01em; text-transform:none;
+  line-height:1.25; color:var(--text); cursor:pointer;
+  transition:background-color .18s ease, border-color .18s ease;
+}
+.title-cell .t-comp-tag .ct-name{color:var(--text); font-weight:600; transition:color .18s ease;}
+.title-cell .t-comp-tag .ct-by{color:var(--text-dim); font-weight:500;}
+.title-cell .t-comp-tag:hover{background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.12);}
+.title-cell .t-comp-tag:hover .ct-name{color:var(--stamp-fixed);}
+.title-cell .t-comp-tag:focus-visible{outline:1px solid var(--stamp-fixed); outline-offset:2px;}
+.credit-cell{color:var(--text-dim); font-size:.76rem; max-width:280px;}
+.release-cell{color:var(--text-dim); font-size:.76rem; white-space:nowrap;}
+.notes-cell{color:var(--text-dim); font-size:.76rem; max-width:400px; line-height:1.5;}
+.time-cell{text-align:right; color:var(--text-dim); white-space:nowrap; width:54px;}
+.t-loading{opacity:.45;}
+.discord-cell{width:44px; text-align:right; white-space:nowrap;}
+.th-icon{width:13px; height:13px; display:inline-block; vertical-align:middle;}
+.link-icons{display:inline-flex; align-items:center; gap:12px; justify-content:flex-end;}
+.link-icon{
+  display:inline-flex; align-items:center; justify-content:center;
+  color:var(--text-dim); text-decoration:none;
+  transition:color .15s ease;
+}
+/* Colour only - the icons used to lift 1px on hover. */
+.link-icon:hover{color:var(--stamp-fixed);}
+.link-icon svg{width:16px; height:16px; display:block;}
+.no-file{color:var(--text-dim); opacity:.5;}
+
+.eq{display:inline-flex; align-items:flex-end; gap:2px; height:12px;}
+/* It used to sit on the line as a bare inline element; inside the row's
+   flex play button it lands 1px lower, so nudge it back to the old spot. */
+.num-cell .eq{position:relative; top:-1px;}
+.eq span{width:2px; background:var(--stamp-fixed); animation:eq .9s ease-in-out infinite; display:inline-block;}
+.eq span:nth-child(2){animation-delay:.2s;}
+.eq span:nth-child(3){animation-delay:.4s;}
+@keyframes eq{0%,100%{height:3px;} 50%{height:11px;}}
+@media (prefers-reduced-motion: reduce){ .eq span{animation:none; height:7px;} .row-play:active{transform:none;} .ctrl-btn.skip:active::before{transform:none;} }
+/* Hovering a playing row swaps its animated equaliser for a pause button -
+   the same # control, so one click there stops the track (see startRow()).
+   The equaliser comes back as soon as the pointer leaves the row.
+   The pause glyph's box is the exact size of the ▶ it stands in for
+   (10.1x11.25 - the triangle's ink box at .84rem), and is nudged by the
+   same offsets the glyph carries inside its line box, so the two states
+   sit on top of each other. */
+.num-cell .row-pause{
+  display:none; width:10.1px; height:11.25px; fill:var(--stamp-fixed);
+  position:relative; top:1.25px; left:0.9px;
+}
+tr:hover .num-cell .eq{display:none;}
+tr:hover .num-cell .row-pause{display:block;}
+
+/* ---------- "more from this artist" row ---------- */
+.more-albums{margin:30px 0 0;}
+/* Label on the left, the row's scroll arrows on the right of the same line -
+   the same < > pair the Home shelves carry, so both rows are navigated the
+   same way. */
+.more-albums-head{display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 14px;}
+.more-albums-title{
+  font-size:.68rem; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text-dim); margin:0;
+}
+.more-albums-row{
+  display:flex; gap:16px; overflow-x:auto; padding:6px 0 8px;
+  margin-top:-6px;   /* cancels the top padding so cards don't move; that room keeps the cover's shadow inside the scroll box */
+  scrollbar-width:thin;
+}
+/* A button, like a Home card: the cover itself opens the album, and the badge
+   sitting on it is a second, separate control. */
+.more-album-card{
+  flex-shrink:0; width:128px; padding:0; border:none; background:none;
+  font-family:inherit; color:inherit; text-align:left; cursor:pointer;
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+}
+.more-album-cover{
+  position:relative;
+  width:128px; height:128px; border-radius:6px; overflow:hidden;
+  background:var(--bg-elevated); box-shadow:0 4px 14px rgba(0,0,0,.4);
+  transition:box-shadow .15s ease;
+}
+/* Hover lifts the shadow rather than the cover. These covers used to scale
+   1.05, which shoved their neighbours around and read as a different
+   interaction from every other cover on the site - the play badge is the
+   affordance instead, exactly as it is on Home. */
+.more-album-card:hover .more-album-cover,
+.more-album-card:focus-visible .more-album-cover{box-shadow:0 8px 22px rgba(0,0,0,.5);}
+.more-album-cover img{width:100%; height:100%; object-fit:cover; display:block;}
+.more-album-cover-fallback{
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+  font-size:.6rem; letter-spacing:.05em; color:var(--text-dim); text-align:center; padding:8px;
+}
+/* One line only, with a real ellipsis. The two-line clamp it used to have
+   pushed a long title's song count down, so the counts across the row
+   didn't line up; the full name is still in the card's title attribute. */
+.more-album-name{
+  margin-top:9px; font-size:.78rem; font-weight:600; color:var(--text); line-height:1.3;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.more-album-card:hover .more-album-name{color:var(--stamp-fixed);}
+.more-album-count{margin-top:2px; font-size:.68rem; color:var(--text-dim);}
+
+/* ---------- skeleton loading ---------- */
+@keyframes skel-shimmer{
+  0%{background-position:-360px 0;}
+  100%{background-position:360px 0;}
+}
+.skel{
+  display:inline-block; border-radius:3px; vertical-align:middle; color:transparent;
+  background-color:var(--bg-elevated);
+  background-image:linear-gradient(90deg, var(--bg-elevated) 0px, #2d2d2d 40px, var(--bg-elevated) 80px);
+  background-size:720px 100%;
+  animation:skel-shimmer 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce){ .skel{animation:none;} }
+
+/* ---------- player ---------- */
+.player{
+  /* Floating capsule above the bottom edge. left/right reserve the strip
+     the bar may live in - from the sidebar's right edge to the window's
+     right gap - and the capsule is only as wide as its three clusters
+     need: the transport column holds the full 460px seek row, the side
+     columns need 224px each, so 460 + 2*224 + 2*26 gap + 2*18 padding
+     sets the floor at 996px, and max-width caps it at 1024px, where each
+     side column has 238px. max-width caps it inside the strip and the
+     auto margins centre it there; the strip is the same one the search
+     pill is centred in, so both sit on the content column's axis.
+     The horizontal padding is 18px: the ends are semicircles, so the old
+     24px left a pocket of empty bar between the curve and the cover (13px
+     at the cover's top corner), while 12px pulled every cluster too close
+     to the edge. 18px puts the cover 19px from the end and ~7px inside
+     the arc - the same gap-to-height proportion as the reference capsule
+     (13px in a ~62px bar) - and being symmetric it keeps the transport on
+     the bar's centre. */
+  position:fixed; left:calc(var(--sidebar-w) + var(--shell-gap) * 2);
+  right:calc(var(--shell-gap) + var(--scrollbar-w, 0px)); bottom:var(--shell-gap); height:var(--player-h);
+  max-width:1024px; margin:0 auto;
+  /* Same glass as the search pill (see .sidebar): the panel colour at 86%
+     plus the shared --glass-dim veil and --glass-blur. The extra
+     brightness(.75) is only there because the bar floats over the page,
+     not the shell - it dims whatever scrolls underneath so the bar holds
+     the pill's tone instead of taking on the artwork's. */
+  background-color:rgba(var(--panel-rgb),.86);
+  background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
+  backdrop-filter:blur(var(--glass-blur)) brightness(.75); -webkit-backdrop-filter:blur(var(--glass-blur)) brightness(.75);
+  border:1px solid var(--panel-border);
+  /* A full capsule like the search pill: both ends are semicircles rather
+     than rounded corners. */
+  border-radius:999px;
+  box-shadow:var(--panel-shadow);
+  /* Above the queue dimmer (76) so the bar stays lit and usable while the
+     queue is open - its playback menu lives inside this stacking context
+     and would otherwise be dimmed with it - and above the drawer (77) too:
+     the drawer is a full-height pane, so on a narrower window the bar
+     floats in front of its bottom corner rather than being cut off by it.
+     The bar never moves when the queue opens. */
+  display:flex; align-items:center; padding:0 18px; gap:26px; z-index:78;
+  /* The transport column is the seek row's own width; the two side columns
+     split whatever is left of the capsule equally, so the controls always
+     land on the bar's exact centre instead of drifting with the length of
+     the track title. --player-side-min is the narrowest a side column may
+     get before the centre gives up width instead - it is the width of the
+     right cluster's content, so its buttons never slide over the seek row. */
+  --player-center-w:460px;
+  --player-side-min:224px;
+  /* left is the collapse animation: the bar's strip starts where the panel
+     ends, so shrinking the panel hands those 216px back to the bar. Same
+     caveat as .sidebar - the theme script's injected rule would otherwise
+     replace this list and the bar would jump. */
+  transition: left .22s cubic-bezier(.25,.85,.35,1),
+              background-color var(--theme-transition) ease,
+              color var(--theme-transition) ease,
+              border-color var(--theme-transition) ease;
+}
+html.sb-collapsed .player{left:calc(64px + var(--shell-gap) * 2);}
+.player-left{display:flex; align-items:center; gap:16px; flex:1 1 0; min-width:var(--player-side-min); overflow:hidden;}
+.player-track{display:flex; align-items:center; gap:12px; min-width:0; overflow:hidden;}
+.player-cover{width:56px; height:56px; background:var(--bg-elevated); flex-shrink:0; object-fit:cover; border-radius:6px; cursor:pointer;}
+.player-text{overflow:hidden; min-width:0;}
+.marquee-mask{overflow:hidden; white-space:nowrap; position:relative; display:block;}
+/* Soft edge fade for the marquee, done with a real mask on the clipping box.
+   It used to be two coloured overlays painted in --sidebar, but the player
+   bar is a translucent blurred gradient, so an opaque band could never match
+   the pixels behind it: it read as a dark smudge, and on the lighter themes
+   the mismatch was even more obvious. A mask erases the glyphs instead of
+   painting over them, so it has no colour to get wrong on any background.
+   mask-image itself cannot be transitioned, but the lengths inside it can:
+   --mq-fade-l / --mq-fade-r are registered below so the browser interpolates
+   them, which lets each fade grow and collapse smoothly instead of snapping.
+   The mid stop eases the ramp (quick drop at the edge, gentler near the
+   text) so the cut looks like a gradual dissolve rather than a gradient band. */
+@property --mq-fade-l{syntax:"<length>"; inherits:false; initial-value:0px;}
+@property --mq-fade-r{syntax:"<length>"; inherits:false; initial-value:0px;}
+.marquee-mask{
+  --mq-fade-l:0px; --mq-fade-r:0px;
+  -webkit-mask-image:linear-gradient(to right,
+    rgba(0,0,0,0) 0,
+    rgba(0,0,0,.55) calc(var(--mq-fade-l) * .45),
+    #000 var(--mq-fade-l),
+    #000 calc(100% - var(--mq-fade-r)),
+    rgba(0,0,0,.55) calc(100% - var(--mq-fade-r) * .45),
+    rgba(0,0,0,0) 100%);
+  mask-image:linear-gradient(to right,
+    rgba(0,0,0,0) 0,
+    rgba(0,0,0,.55) calc(var(--mq-fade-l) * .45),
+    #000 var(--mq-fade-l),
+    #000 calc(100% - var(--mq-fade-r)),
+    rgba(0,0,0,.55) calc(100% - var(--mq-fade-r) * .45),
+    rgba(0,0,0,0) 100%);
+  /* The resting timing: one duration and one curve for both edges, used
+     whenever a fade is set outside a scroll (song change, resize, the player
+     opening). During a leg the JS overrides duration and delay per edge -
+     marqueeSetLegFade - because the edge the text is running into and the
+     edge it is leaving behind are not doing the same thing at the same time. */
+  transition:--mq-fade-l .32s cubic-bezier(.4,0,.2,1), --mq-fade-r .32s cubic-bezier(.4,0,.2,1);
+}
+/* width:max-content keeps the clickable/hoverable area to the text itself
+   instead of the whole (wider) column - the marquee measures overflow on the
+   mask, so this doesn't change how it scrolls. Clicking it jumps to the
+   album the track is playing from (see the playerTitle click handler). */
+.player-title{font-size:.92rem; font-weight:600; color:var(--text); white-space:nowrap; display:block; width:max-content; cursor:pointer;}
+.player-title:hover{text-decoration:underline;}
+.player-sub{font-size:.78rem; color:var(--text-dim); white-space:nowrap; display:block;}
+/* Every artist name on this line is its own click target, but only once
+   splitFeatureCredits() has matched it to an artist that actually has a
+   tab - the text between them (the ", " separators, a feature with no tab
+   of their own) stays inert, so nothing ever sends you to the wrong
+   artist. One class for both halves of the line, because a collab album
+   puts two real artists in the artist half alone ("Lil Uzi Vert, Playboi
+   Carti"), and each should open its own pane. The underline-on-hover
+   mirrors .player-title, which jumps to the album. */
+.player-sub-credit{cursor:pointer;}
+.player-sub-credit:hover, .player-sub-credit:focus-visible{text-decoration:underline;}
+.player-links{display:flex; align-items:center; gap:11px; flex-shrink:0;}
+.player-links .link-icon svg{width:15px; height:15px;}
+
+/* .player-center stretches to the bar's full height; space-evenly then
+   splits the leftover space (bar height minus the two rows' own height)
+   into three equal gaps — above .ctrl-row, between the two rows, and
+   below .progress-row — so each row is centered in the space around it
+   rather than one row sitting flush against an edge.
+   Its basis is the full 460px seek row and it is the one column allowed
+   to shrink: the side columns bottom out at --player-side-min, so on a
+   window too narrow for 460 + 2*side the centre gives up the difference
+   and the seek row (max-width:100%) narrows with it instead of running
+   under the buttons. While there is still room the auto margins keep the
+   transport centred when the side columns are pinned at their minimum. */
+.player-center{display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; align-self:stretch; flex:0 1 var(--player-center-w); width:var(--player-center-w); min-width:0; margin:0 auto;}
+.ctrl-row{display:flex; align-items:center; gap:18px; flex-shrink:0;}
+.ctrl-row-core{display:flex; align-items:center; gap:6px;}
+.ctrl-btn{
+  background:none; border:none; color:var(--text-dim); cursor:pointer; padding:4px;
+  display:inline-flex; align-items:center; justify-content:center; position:relative;
+  transition:color .15s ease, transform .15s ease;
+}
+.ctrl-btn svg{width:15px; height:15px; display:block;}
+#shuffleBtn svg{width:16px; height:16px;}
+.ctrl-btn:hover{color:var(--text);}
+.ctrl-btn.active{color:var(--stamp);}
+.ctrl-btn.active::after{
+  content:""; position:absolute; left:50%; bottom:-3px; transform:translateX(-50%);
+  width:3px; height:3px; border-radius:50%; background:var(--stamp);
+}
+/* Shuffle and repeat are plain on/off switches, not part of the album
+   palette: while they're on they stay white no matter what theme colour
+   the currently playing album has applied to --stamp. */
+#shuffleBtn.active, #repeatBtn.active,
+#shuffleBtn.active:hover, #repeatBtn.active:hover{color:var(--stamp-fixed);}
+#shuffleBtn.active::after, #repeatBtn.active::after{background:var(--stamp-fixed);}
+.ctrl-btn.skip{color:var(--text-dim); padding:6px; -webkit-tap-highlight-color:transparent;}
+.ctrl-btn.skip:hover{color:var(--text);}
+.ctrl-btn.skip svg{width:21px; height:21px; position:relative; z-index:1;}
+/* Apple-Music-style press disc: a soft circle blooms behind the glyph while
+   a skip button is held, then fades away on release. It's a faint grey
+   rather than a true black one - the bar behind it is #0c0c0c, so a darker
+   disc would have nothing to read against. */
+.ctrl-btn.skip::before{
+  content:""; position:absolute; left:50%; top:50%;
+  width:36px; height:36px; margin:-18px 0 0 -18px;
+  border-radius:50%; background:rgba(255,255,255,.12);
+  opacity:0; transform:scale(1);
+  pointer-events:none;
+  transition:opacity .3s ease, transform .3s ease;
+}
+.ctrl-btn.skip:active::before{
+  opacity:1; transform:scale(1.08);
+  transition-duration:.09s;
+}
+#muteBtn.active::after{content:none;}
+#muteBtn.active{color:var(--text-dim);}
+#muteBtn.active:hover{color:var(--text);}
+.ctrl-btn.play{color:var(--stamp-fixed); padding:0; width:46px; height:46px;}
+.ctrl-btn.play svg{width:36px; height:36px;}
+.ctrl-btn.play:hover{color:var(--stamp-fixed); transform:scale(1.06);}
+.ctrl-btn.play:active{transform:scale(0.94);}
+/* The seek row keeps its original 460px — the exact width of the centre
+   column that holds it, and capped at 100% of that column so when the
+   column has to shrink on a narrow window the row shrinks with it. It can
+   therefore never reach past the centre column into the side clusters. */
+.progress-row{display:flex; align-items:center; gap:8px; width:var(--player-center-w); max-width:100%; font-size:.68rem; color:var(--text-dim); -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none;}
+#curTime, #durTime{font-variant-numeric:tabular-nums; flex-shrink:0;}
+input[type=range]{-webkit-appearance:none; appearance:none; height:6px; background:var(--border-light); flex:1; border-radius:3px; cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:6px; height:6px; background:transparent; border-radius:50%; cursor:pointer;}
+input[type=range]::-moz-range-thumb{width:6px; height:6px; background:transparent; border:none; border-radius:50%; cursor:pointer;}
+input[type=range]{
+  background-repeat:no-repeat;
+  background-image:linear-gradient(to right, var(--stamp-fixed) var(--fill-pct,0%), var(--border-light) var(--fill-pct,0%));
+}
+input[type=range].ghost-active{
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,.25) 0%, rgba(255,255,255,.25) 100%),
+    linear-gradient(to right, var(--stamp-fixed) var(--fill-pct,0%), var(--border-light) var(--fill-pct,0%));
+  background-size:var(--ghost-w,0%) 100%, 100% 100%;
+  background-position:0 0, 0 0;
+}
+/* The seek bar's fill is an SVG rect, not the gradient stop above. Both
+   engines snap a gradient stop to whole device pixels (and a
+   transform:scaleX() box as well), so however smoothly the percentage is
+   driven the edge could only move in 1px hops - that is what made the bar
+   tick instead of glide. An SVG rect's edge is antialiased at its real
+   position, so it steps in fractions of a pixel. SVG is used over canvas
+   because it needs no pixel buffer or DPR bookkeeping: the rect's width is
+   a fraction of the viewBox, so it scales with the bar for free.
+   The range input itself sits transparent on top of it and still owns the
+   drag, keyboard and hover behaviour; --fill (0-1) and --ghost (0-1) are
+   set on .seek-wrap, which is the fill host.
+   Firefox is excluded from all of this (html.gecko, flagged in the head
+   script): it snaps the rect's edge to whole pixels too, so it gets the
+   plain gradient bar instead - see the .gecko rules just below. */
+.seek-wrap{position:relative; flex:1; min-width:0; height:6px; border-radius:3px; background:var(--border-light); overflow:hidden; cursor:pointer;}
+.seek-svg{position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none;}
+.seek-fill{fill:var(--stamp-fixed); width:calc(var(--fill, 0) * 100px);}
+.seek-ghost{fill:rgba(255,255,255,.25); width:calc(var(--ghost, 0) * 100px); opacity:0;}
+.seek-wrap.ghost-active .seek-ghost{opacity:1;}
+#seek{position:relative; display:block; width:100%; height:6px; margin:0; flex:none; background:transparent; background-image:none;}
+/* Firefox: no SVG fill at all. The script also leaves #seek without a fill
+   host and never starts the per-frame loop for this class, so the bar is
+   the ordinary gradient range input every other slider uses (volume, speed,
+   reverb), fed --fill-pct on the input itself and --ghost-w for the hover
+   preview - i.e. exactly the bar the site had before the smooth work. */
+html.gecko .seek-svg{display:none;}
+html.gecko #seek{
+  background:var(--border-light); background-repeat:no-repeat;
+  background-image:linear-gradient(to right, var(--stamp-fixed) var(--fill-pct,0%), var(--border-light) var(--fill-pct,0%));
+}
+html.gecko #seek.ghost-active{
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,.25) 0%, rgba(255,255,255,.25) 100%),
+    linear-gradient(to right, var(--stamp-fixed) var(--fill-pct,0%), var(--border-light) var(--fill-pct,0%));
+  background-size:var(--ghost-w,0%) 100%, 100% 100%;
+  background-position:0 0, 0 0;
+}
+.player-extra{display:flex; align-items:center; gap:9px; flex:1 1 0; min-width:var(--player-side-min); justify-content:flex-end;}
+/* Playback + Up Next are one cluster: they sit shoulder to shoulder so the
+   ordinary 9px gap in front of the speaker reads as a divider between the
+   pair and the volume controls. The 2px nudge widens that divider a touch
+   further without moving anything else. */
+.ctrl-group{display:flex; align-items:center; gap:0; margin-right:2px;}
+#muteBtn svg{width:17px; height:17px;}
+/* flex:none overrides the input[type=range] flex:1 above — without it
+   the volume slider grows to fill .player-extra's whole width instead
+   of staying a fixed width. */
+#volume{width:66px; flex:none;}
+.toast{
+  position:fixed; bottom:calc(var(--shell-gap) + var(--player-h) + 16px); left:50%; transform:translateX(-50%);
+  background:var(--paper); color:#111111; font-size:.78rem; padding:10px 18px;
+  border:1px solid var(--border-light); border-radius:12px; z-index:60; opacity:0; pointer-events:none;
+  transition:opacity .2s ease;
+}
+.toast.show{opacity:1;}
+
+  .desc-modal-backdrop{
+  position:fixed; inset:0; z-index:80;
+  background:rgba(0,0,0,.65);
+  opacity:0; pointer-events:none; transition:opacity .2s ease;
+}
+.desc-modal-backdrop.open{opacity:1; pointer-events:auto;}
+.desc-modal{
+  /* Centred with inset+auto margins rather than translate(-50%,-50%): in
+     Firefox a transformed ancestor makes drag-selection inside the box
+     flicker - the moving end of the selection repeatedly snaps back to the
+     start of the text mid-drag. Plain fixed positioning avoids that. */
+  position:fixed; inset:0; margin:auto; z-index:81;
+  width:min(560px, 90vw); height:max-content; max-height:min(70vh, 560px);
+  display:flex; flex-direction:column;
+  background:var(--bg-elevated); border:1px solid var(--border-light);
+  border-radius:8px; box-shadow:0 20px 50px rgba(0,0,0,.55);
+  opacity:0; pointer-events:none;
+  transition:opacity .2s ease;
+}
+.desc-modal.open{opacity:1; pointer-events:auto;}
+.desc-modal-header{
+  display:flex; align-items:center; justify-content:space-between;
+  flex-shrink:0; padding:12px 16px;
+  border-bottom:1px solid var(--border);
+  font-size:.68rem; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text-dim);
+  -webkit-user-select:none; user-select:none;
+}
+.desc-modal-title{
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
+.desc-modal-close{
+  background:none; border:none; color:var(--text-dim); cursor:pointer;
+  padding:4px; display:flex; border-radius:3px; flex-shrink:0;
+  transition:color .15s ease, background .15s ease;
+}
+.desc-modal-close:hover{color:var(--text); background:rgba(255,255,255,.06);}
+.desc-modal-close svg{width:15px; height:15px; display:block;}
+.desc-modal-body{
+  padding:16px; overflow-y:auto;
+  font-size:.82rem; line-height:1.7; color:var(--text-dim);
+  white-space:pre-line;
+}
+/* Album changelog text, shown via the same modal as a description, keeps
+   the warning colour it had in the old inline updates popover. */
+.desc-modal-body.is-updates{color:var(--hazard);}
+
+/* ---------- info modal ----------
+   The same box again, opened by the sidebar's info row. The copyright
+   notice is plain prose here, so it gets real paragraphs instead of the
+   pre-line text the album description needs, and the three counters share a
+   rule under it. */
+.info-modal-heading{
+  margin:0 0 12px;
+  font-size:.78rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--text);
+}
+.info-modal-text{margin:0; font-size:.82rem; line-height:1.7; color:var(--text-dim);}
+.info-modal-text + .info-modal-text{margin-top:10px;}
+/* The body keeps the album description's pre-line default, which would turn
+   the indentation between these paragraphs into stray blank lines. */
+#infoModal .desc-modal-body{white-space:normal;}
+/* Three counters in a row, centred: the value on top, its name underneath.
+   The value is --stamp-fixed so the numbers stay white no matter which
+   album's theme is running behind the modal. */
+.info-modal-stats{
+  display:flex; align-items:flex-start; justify-content:center; gap:34px;
+  margin-top:18px; padding-top:16px; border-top:1px solid var(--border);
+}
+.info-stat{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  text-decoration:none;
+}
+.info-stat-value{
+  display:inline-flex; align-items:center; gap:7px;
+  font-family:var(--display); font-weight:700; font-size:1.15rem; line-height:1;
+  color:var(--stamp-fixed); font-variant-numeric:tabular-nums;
+}
+.info-stat-label{
+  font-size:.6rem; letter-spacing:.09em; text-transform:uppercase; color:var(--text-dim);
+}
+.info-status{color:var(--text-dim); white-space:nowrap; transition:color .15s ease;}
+/* The status word takes its colour from this rule, so it sits dim while the
+   host is still being probed and goes white once there's an answer. */
+.info-status .info-stat-value{color:inherit;}
+.info-status.state-online{color:var(--text);}
+.info-status.state-offline{color:var(--text);}
+
+/* ---------- the playing track's description and credits ----------
+   The same box again, this time opened from the player bar so the sheet's
+   Notes and Credits columns are readable without having to find the album
+   the track lives on. Two labelled sections rather than one run of prose,
+   because they answer two different questions: what was written about the
+   track, and who made it. */
+#songInfoModal .desc-modal-body{white-space:normal;}
+.song-info-section + .song-info-section{
+  margin-top:16px; padding-top:14px; border-top:1px solid var(--border);
+}
+.song-info-heading{
+  margin:0 0 6px;
+  font-size:.68rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--text);
+}
+/* Both cells are typed with line breaks in them on the sheet, so these
+   paragraphs keep the pre-line the body gave up (see the override above). */
+.song-info-text{
+  margin:0; font-size:.82rem; line-height:1.7; color:var(--text-dim);
+  white-space:pre-line; overflow-wrap:anywhere;
+}
+.song-info-empty{margin:0; font-size:.82rem; line-height:1.7; color:var(--text-dim);}
+
+/* While the description is open, only the description itself may be
+   selected. Without this the backdrop and the page behind it stayed
+   selectable, so a highlight drag that left the modal box - easy, since it
+   is only 70vh tall at most - resolved its moving end against the backdrop
+   instead of the text: the highlight collapsed to the modal title, or
+   clamped to the wrong end of the paragraph mid-drag. */
+body.desc-modal-open{-webkit-user-select:none; user-select:none;}
+body.desc-modal-open .desc-modal-body{-webkit-user-select:text; user-select:text;}
+
+/* ---------- album cover viewer ----------
+   Opened by the cover at the top of the case file (never the player's
+   thumbnail). While it is up the rest of the page is desaturated and
+   dimmed, so the enlarged cover stays the only bit of colour on screen.
+   The grayscale is a real filter on the page's own elements rather than a
+   backdrop-filter on the overlay: Firefox painted the latter without
+   actually desaturating anything behind it. */
+.cover-viewer{
+  position:fixed; inset:0; z-index:200;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  /* The gap is the room the tilt needs: at full angle the nearest corner
+     leans out past the cover's own box, and it must not end up sitting on
+     the Close label. */
+  gap:56px; padding:28px;
+  background:rgba(0,0,0,.45); cursor:default;
+  opacity:0; pointer-events:none;
+  transition:opacity .18s ease;
+}
+.cover-viewer.open{opacity:1; pointer-events:auto;}
+body.cover-viewer-open > *:not(.cover-viewer){filter:grayscale(1) brightness(.7);}
+/* <body>'s own background is the one surface that rule cannot reach, and an
+   album theme tints it - so the gaps between rows kept a coloured wash while
+   everything painted on top of them went grey. Repaint the page background
+   as its own layer, filtered exactly like the rest, and black out the
+   unfiltered one behind it. */
+body.cover-viewer-open{background:#000; transition:none;}
+/* Closing hands the theme background back in a single frame; this keeps the
+   theme's colour transition out of the way so the page does not fade in
+   from black behind an already-restored page. */
+body.cover-viewer-closing{transition:none;}
+body.cover-viewer-open::before{
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:var(--bg); filter:grayscale(1) brightness(.7);
+}
+/* The viewer is the one thing the rule above does not reach, so the bars
+   around a non-square cover must not carry the theme tint either. */
+body.cover-viewer-open .cover-viewer-img{background:#000;}
+/* The stage exists so the perspective sits in the middle of the cover
+   rather than of the whole viewport: it is the parent of the transformed
+   image, so its centre is the vanishing point for the hover tilt. */
+.cover-viewer-stage{
+  /* One fixed footprint for every cover, whatever the file's own pixel
+     size: a 300px scan is blown up to the same box as a 1024px one, so the
+     viewer looks the same for every album (softer for the small ones, as
+     asked). */
+  width:min(78vw, 700px, calc(100vh - 200px));
+  height:min(78vw, 700px, calc(100vh - 200px));
+  perspective:1000px; perspective-origin:50% 50%;
+}
+.cover-viewer-img{
+  /* object-fit keeps a non-square cover undistorted inside the square. */
+  display:block; object-fit:contain;
+  width:100%; height:100%;
+  background:var(--bg-elevated); border-radius:4px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6);
+  transform-origin:50% 50%;
+  /* Only ever seen on the way back from a tilt: .tilting switches it off
+     while the pointer is moving so the cover tracks it without lag. */
+  transition:transform .4s cubic-bezier(.22,.61,.36,1);
+}
+.cover-viewer-img.tilting{transition:none; will-change:transform;}
+@media (prefers-reduced-motion: reduce){ .cover-viewer-img{transition:none;} }
+.cover-viewer-close{
+  background:none; border:none; padding:4px 6px;
+  font-family:var(--mono); font-size:.78rem; letter-spacing:.04em;
+  color:var(--stamp-fixed);
+  text-decoration:none; text-underline-offset:3px;
+  cursor:pointer;
+}
+.cover-viewer-close:hover{text-decoration:underline;}
+/* Same lift the "More from ..." cards get: the header cover is only
+   clickable when there is a real image inside it. */
+.cover-mount{transition:transform .15s ease, box-shadow .15s ease;}
+.cover-mount:has(img):hover{transform:scale(1.0375); box-shadow:0 8px 22px rgba(0,0,0,.5);}
+.cover-mount img{cursor:pointer;}
+/* A click parks the pointer on the cover, which is then covered by the
+   overlay - and the browser keeps :hover on it until the mouse moves, so
+   the thumbnail stayed lifted behind the viewer. Drop the lift outright
+   while the viewer is up; the transform/box-shadow transitions still run,
+   so it eases back down instead of snapping. */
+body.cover-viewer-open .cover-mount:has(img){
+  transform:none; box-shadow:0 6px 20px rgba(0,0,0,.45);
+}
+
+/* ---------- changelog / "what's new" ----------
+   The trigger is an ordinary sidebar row (see .nav-item); the list opens in
+   the same centred modal a description does, so it dims the page and can't
+   be left hanging half over the content on a narrow window. */
+/* The bell wraps its own badge so the dot can sit on the glyph's shoulder
+   without shifting the row's layout. */
+.changelog-bell{position:relative; display:flex; flex:none;}
+/* Just a dot - no count. (It used to hold the number, which needed a wide
+   badge hanging off the bell and a bigger gap before the label.) */
+.changelog-badge{
+  display:none;
+  position:absolute; top:-1px; right:-1px;
+  width:5px; height:5px; border-radius:50%;
+  background:var(--stamp-fixed);
+  box-shadow:0 0 0 1.5px var(--bg-elevated);   /* thin ring that separates the dot from the bell */
+}
+/* The list owns the scrolling inside the modal, so the body drops its own
+   padding (the rows run edge to edge, like the queue's) and its own scroll. */
+.desc-modal-body.is-changelog{
+  padding:0; white-space:normal;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.changelog-list{flex:1; min-height:0; overflow-y:auto;}
+/* Two panes, one strip: the sheet's additions and the repo's commits are
+   different kinds of news, so they get a tab each rather than one long
+   mixed list. Underlined label tabs - the same uppercase mono micro-label
+   the section counts use. */
+.changelog-tabs{
+  flex:none; display:flex; gap:2px; padding:0 12px;
+  border-bottom:1px solid var(--border);
+}
+.changelog-tab{
+  margin-bottom:-1px; padding:11px 10px 9px;
+  background:none; border:none; border-bottom:2px solid transparent;
+  font-family:var(--mono); font-size:.68rem; font-weight:600;
+  letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text-dim); cursor:pointer;
+  transition:color .15s ease, border-color .15s ease;
+}
+.changelog-tab:hover{color:var(--text);}
+.changelog-tab[aria-selected="true"]{color:var(--text); border-bottom-color:var(--stamp-fixed);}
+.changelog-empty{padding:26px 16px; color:var(--text-dim); font-size:.78rem; text-align:center; line-height:1.5;}
+.changelog-empty a{color:var(--text); text-underline-offset:2px;}
+.changelog-item{
+  display:flex; align-items:center; gap:10px; padding:11px 16px;
+  cursor:pointer; border-bottom:1px solid var(--border); border-left:2px solid transparent;
+}
+.changelog-item:last-child{border-bottom:none;}
+.changelog-item:hover{background:rgba(255,255,255,.05);}
+.changelog-item.is-unseen{border-left-color:var(--stamp);}
+.changelog-item.no-file{opacity:.55;}
+.changelog-item-text{min-width:0; flex:1;}
+.changelog-item-name{
+  font-size:.82rem; font-weight:600; color:var(--text);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.changelog-features{font-weight:500; color:var(--text-dim);}
+/* Fixed plate and fixed ink, like the tracklist's own NEW tag: --stamp is
+   in THEME_VARS, so this badge used to take the colour of whatever album
+   the player happened to be on. */
+.changelog-new-tag{
+  display:inline-block; margin-left:7px; padding:1px 6px; border-radius:3px;
+  background:var(--stamp-fixed); color:#0c0c0c; font-size:.58rem; font-weight:800;
+  letter-spacing:.04em; text-transform:uppercase; vertical-align:middle;
+}
+.changelog-item-meta{
+  font-size:.7rem; color:var(--text-dim); margin-top:2px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+/* Same arrow button as the search results' (.search-result-goto): a 26px
+   square that lights up on hover. */
+.changelog-item-goto{
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  width:26px; height:26px; border-radius:4px;
+  background:none; border:none; color:var(--text-dim); cursor:pointer;
+  transition:color .15s ease, background .15s ease;
+}
+.changelog-item-goto:hover{color:var(--stamp-fixed); background:rgba(255,255,255,.07);}
+.changelog-item-goto svg{width:15px; height:15px; display:block;}
+
+/* Rows in the Site pane. Same rhythm as a song row, but the whole row is a
+   link out to the commit on GitHub, so the arrow is decoration and the
+   hover state covers the row. */
+.commit-item{
+  display:flex; align-items:center; gap:10px; padding:11px 16px;
+  border-bottom:1px solid var(--border); text-decoration:none;
+  transition:background .15s ease;
+}
+.commit-item:hover{background:rgba(255,255,255,.05);}
+.commit-text{min-width:0; flex:1;}
+.commit-msg{
+  display:block; font-size:.82rem; font-weight:600; color:var(--text);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+/* Tabular figures keep the times in a column instead of jittering. */
+.commit-meta{
+  display:block; margin-top:2px;
+  font-size:.7rem; color:var(--text-dim); font-variant-numeric:tabular-nums;
+}
+/* Fixed grey, not --stamp-dim: the sha is an identifier, so it shouldn't
+   change colour with whatever artist page happens to be open behind it. */
+.commit-sha{color:#666666; letter-spacing:.02em;}
+.commit-arrow{width:15px; height:15px; flex:none; color:var(--text-dim);}
+.commit-item:hover .commit-arrow{color:var(--stamp-fixed);}
+.commit-all{
+  display:block; padding:12px 16px; text-align:center; text-decoration:none;
+  font-size:.66rem; font-weight:600; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text-dim); transition:color .15s ease, background .15s ease;
+}
+.commit-all:hover{color:var(--text); background:rgba(255,255,255,.05);}
+
+/* ---------- queue button badge ---------- */
+#queueBtn{position:relative;}
+#queueBtn svg{width:17px; height:17px;}
+/* Same footprint as the queue button beside it (see the player-bar markup). */
+#filterBtn svg{width:17px; height:17px;}
+/* The song-info glyph is the queue icon's three lines, so it takes the same
+   17px box - at the default 15px its thin strokes read a size smaller than
+   the button it is modelled on. */
+#songInfoBtn svg{width:17px; height:17px;}
+
+/* ---------- playback menu (the sliders button) ---------- */
+.fx-wrap{position:relative; display:inline-flex; align-items:center;}
+.fx-menu{
+  display:none; position:absolute; right:-4px; bottom:calc(100% + 12px);
+  width:212px; padding:11px 12px 13px;
+  background:var(--panel); border:1px solid var(--panel-border); border-radius:14px;
+  box-shadow:0 14px 34px rgba(0,0,0,.5); z-index:25;
+}
+.fx-menu.open{display:block;}
+/* Keeps the button lit while its menu is open, the same way a hover does. */
+#filterBtn.menu-open{color:var(--text);}
+.fx-row + .fx-row{margin-top:13px;}
+.fx-head{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin-bottom:7px; font-size:.64rem; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--text-dim);
+}
+.fx-val{color:var(--text); font-size:.7rem; letter-spacing:0; text-transform:none; font-variant-numeric:tabular-nums;}
+/* Slider flanked by its two end icons (slow/fast, dry/wet). */
+.fx-slider-row{display:flex; align-items:center; gap:8px;}
+/* The shared range styling expects to be a flex child; here it sits between
+   two fixed-width icons, so it takes whatever is left over. */
+.fx-slider-row input[type=range]{width:auto; min-width:0; flex:1 1 auto; display:block; margin:0;}
+/* End icons are decorative: they sit at the same weight as the label row so
+   they frame the slider without competing with the fill colour.
+   Every glyph gets the same square box (preserveAspectRatio centres and fits
+   the drawing inside it). That does two things: both rows reserve an
+   identical 2 x 15px for their icons, so the two sliders come out exactly
+   the same length; and the turtle - a 256x175 drawing, far wider than the
+   rest - can't stretch its row the way a height-only size let it. */
+.fx-icon{width:15px; height:15px; flex:none; display:block; color:var(--text-dim);}
+/* The turtle glyph is drawn facing left; mirror it so it looks into the
+   slider. */
+.fx-icon-turtle{transform:scaleX(-1);}
+.queue-badge{
+  display:none;
+  position:absolute; top:-1px; right:-1px;
+  min-width:15px; height:15px; padding:0 4px;
+  border-radius:8px; background:var(--stamp-fixed); color:#111111;
+  font-size:.58rem; font-weight:800; line-height:15px; text-align:center;
+  font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 2px var(--panel);
+}
+#queueBtn.has-queue .queue-badge{display:block;}
+
+/* ---------- queue drawer ---------- */
+/* The dimming layer covers the whole window (inset:0) so opening the queue
+   reads as one layer over the page instead of a dark rectangle floating in
+   the middle of it - but it sits UNDER the three floating panes of chrome:
+   sidebar, search pill and player bar are all z-index 78, above the dimmer
+   (76). That keeps them lit and clickable while the queue is open, and
+   keeps their own popups (search results, the playback menu) crisp instead
+   of dimmed. The content area and the shell gutters are under the dimmer,
+   so clicking anywhere there closes the queue. The dialogs (80/81) and the
+   cover viewer (200) still open on top of everything.
+   The drawer itself is a full-height pane docked on the right, the mirror
+   of the sidebar: the same --shell-gap margins on all four sides, the same
+   radius, hairline and shadow. It is --queue-w wide (300px, down from
+   380px). It sits at z-index 77 - above the dimmer but UNDER the player
+   bar (78) - so on a wide window (>= ~1915px, where the bar's 1024px
+   capsule stops short of the drawer) the two never touch, and on a
+   narrower one the bar floats in front of the drawer's bottom corner
+   instead of the drawer cutting the bar's controls off. The bar never
+   moves for the queue; .queue-list gets enough bottom padding to scroll
+   its last row clear of the bar.
+   --queue-left is measured at open time (see updateQueueBounds) and only
+   caps the width, so the drawer can never reach across the docked sidebar. */
+.queue-backdrop{
+  position:fixed; inset:0; z-index:76;
+  background:rgba(0,0,0,.55);
+  opacity:0; pointer-events:none;
+  transition:opacity .22s ease;
+}
+.queue-backdrop.open{opacity:1; pointer-events:auto;}
+
+.queue-drawer{
+  position:fixed; z-index:77;
+  top:var(--shell-gap);
+  right:calc(var(--shell-gap) + var(--scrollbar-w, 0px));
+  bottom:var(--shell-gap);
+  width:var(--queue-w);
+  max-width:calc(100vw - var(--queue-left, 0px) - var(--shell-gap) * 2 - var(--scrollbar-w, 0px));
+  /* Same glass treatment as the top bar, sidebar and player bar: the panel
+     colour at 86% plus the shared --glass-dim veil and --glass-blur, with
+     its own hairline edge, radius and shadow so it reads as a fourth
+     floating pane. No brightness() here, unlike the player: the drawer
+     always opens over the queue dimmer (see .queue-backdrop), so whatever
+     is behind it is already pulled down and the veil is enough. */
+  background-color:rgba(var(--panel-rgb),.86);
+  background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
+  backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur));
+  border:1px solid var(--panel-border);
+  border-radius:var(--panel-radius);
+  box-shadow:var(--panel-shadow);
+  display:flex; flex-direction:column; overflow:hidden;
+  transform:translateX(calc(100% + var(--shell-gap) + 8px));
+  visibility:hidden;
+  /* visibility flips to hidden only AFTER the slide-out ends (delay =
+     the transform duration). Opening still shows it instantly because
+     the .open rule below overrides with its own 0s delay. */
+  transition:
+    transform .26s cubic-bezier(.25,.85,.35,1),
+    box-shadow .26s ease,
+    background-color var(--theme-transition) ease,
+    visibility 0s linear .26s;
+}
+/* The drawer runs to the bottom edge, so with a player bar showing its last
+   stretch sits behind the bar. This padding lets the list scroll far enough
+   that the final row clears the bar instead of hiding under it. */
+body.has-player .queue-list{padding-bottom:calc(var(--player-h) + var(--shell-gap));}
+/* Below ~1385px the 300px drawer would reach under the right end of the
+   search pill: the pill is centred on the content column, so its right edge
+   (w/2 + 353.5) only clears the drawer's left edge (w - 327) from ~1385px
+   up. There the drawer starts below the pill instead of at the top margin
+   - 12 + 51 (pill) + 12 = 75px - so the two never overlap. */
+@media (max-width:1384px){
+  .queue-drawer{top:75px;}
+}
+.queue-drawer.open{
+  transform:translateX(0);
+  visibility:visible;
+  /* on open, drop the delay so the drawer is visible immediately */
+  transition:
+    transform .26s cubic-bezier(.25,.85,.35,1),
+    box-shadow .26s ease,
+    background-color var(--theme-transition) ease,
+    visibility 0s linear 0s;
+}
+
+.queue-header{
+  display:flex; align-items:center; justify-content:space-between;
+  flex-shrink:0; padding:14px 16px;
+  border-bottom:1px solid var(--border);
+  font-size:.72rem; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--text-dim);
+}
+.queue-header-actions{display:flex; align-items:center; gap:6px;}
+.queue-clear-btn{
+  background:none; border:none; color:var(--text-dim); cursor:pointer;
+  padding:4px; display:flex; border-radius:3px;
+  transition:color .15s ease, background .15s ease;
+}
+.queue-clear-btn:hover{color:var(--text); background:rgba(255,255,255,.05);}
+.queue-clear-btn svg{width:15px; height:15px; display:block;}
+.queue-clear-btn:hover{color:var(--stamp-fixed); background:rgba(255,255,255,.08); opacity:1;}
+.queue-close{
+  background:none; border:none; color:var(--text-dim); cursor:pointer;
+  padding:4px; display:flex; border-radius:3px;
+  transition:color .15s ease, background .15s ease;
+}
+.queue-close:hover{color:var(--text); background:rgba(255,255,255,.05);}
+.queue-close svg{width:15px; height:15px;}
+
+.queue-list{flex:1; min-height:0; overflow-y:auto; padding:6px 0;}
+
+.queue-empty{
+  padding:34px 20px; text-align:center; color:var(--text-dim);
+  font-size:.78rem; line-height:1.6;
+}
+.queue-empty b{display:block; color:var(--text); font-family:var(--mono); font-size:.82rem; font-weight:700; margin-bottom:6px; text-transform:uppercase; letter-spacing:.08em;}
+
+.queue-item{
+  display:flex; align-items:center; gap:11px;
+  padding:9px 14px;
+  cursor:grab;
+  position:relative;
+  border-left:2px solid transparent;
+}
+.queue-item:active{cursor:grabbing;}
+.queue-item.dragging{opacity:.4;}
+
+/* insertion line while dragging */
+.queue-item.drop-before::before,
+.queue-item.drop-after::after{
+  content:""; position:absolute; left:8px; right:8px; height:2px;
+  background:var(--stamp); border-radius:1px;
+}
+.queue-item.drop-before::before{top:-1px;}
+.queue-item.drop-after::after{bottom:-1px;}
+
+.queue-grip{
+  color:var(--text-dim); flex-shrink:0; display:flex;
+  opacity:.5; transition:opacity .15s ease;
+}
+.queue-item:hover .queue-grip{opacity:1;}
+.queue-grip svg{width:13px; height:13px;}
+
+.queue-cover{
+  width:38px; height:38px; border-radius:4px; flex-shrink:0;
+  background:var(--sidebar); object-fit:cover;
+}
+.queue-item-text{min-width:0; flex:1;}
+.queue-item-name{
+  font-size:.82rem; color:var(--text); font-weight:500;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.queue-item-name span{color:var(--text-dim); font-weight:400;}
+.queue-item-meta{
+  font-size:.68rem; color:var(--text-dim); margin-top:2px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.queue-remove{
+  background:none; border:none; color:var(--text-dim); cursor:pointer;
+  padding:4px; display:flex; border-radius:3px; flex-shrink:0;
+  transition:color .15s ease, background .15s ease;
+}
+.queue-remove:hover{color:var(--stamp-fixed); background:rgba(255,255,255,.07);}
+.queue-remove svg{width:13px; height:13px;}
+
+/* The capsule is only as wide as its three clusters need (1024px), and it
+   gives width back to the strip before it ever squeezes the seek row: the
+   volume slider shortens first, then goes, then the gaps step down.
+   --player-side-min follows the right cluster's actual content width at
+   each step, so the buttons never need to borrow space from the centre
+   column. Past that point the centre column shrinks (see .player-center)
+   and the seek row narrows with it - it is never covered. */
+@media (max-width:1280px){
+  .player{--player-side-min:206px;}
+  #volume{width:48px;}
+}
+@media (max-width:1240px){
+  .player{--player-side-min:150px;}
+  #volume{display:none;}
+}
+/* Below ~1170px the side columns drop under the ~176px the title needs
+   (56 cover + 16 gap + 79px of text + 16 gap + 15 link icon), which
+   clipped the title mid-word. The link icon is the only thing in that
+   column that can step aside, so it goes first - the title stays whole
+   all the way down to the phone layout. */
+@media (max-width:1170px){
+  .player-links{display:none;}
+}
+@media (max-width:1120px){
+  .player{gap:20px;}
+}
+@media (max-width:1000px){
+  .player{gap:16px;}
+}
+@media (max-width:900px){
+  .player-cover{width:44px; height:44px;}
+}
+/* Between the sidebar breakpoint and ~1130 the content column is still
+   narrower than the table's min-content width, which is set by long
+   unbreakable words in Credits/Notes. Wrapping them is what turns that
+   sideways scrollbar into a taller row. */
+@media (max-width:1130px){
+  .title-cell, .notes-cell, .credit-cell{overflow-wrap:anywhere;}
+}
+
+/* A landscape phone is 844px wide, so a width-only breakpoint left it with
+   the full desktop sidebar and a content column it could not fit.
+   Touch devices get the drawer layout out to 900px; a desktop window of
+   the same width keeps the sidebar. */
+@media (max-width:820px), (hover:none) and (max-width:900px){
+  /* The drawer slides rather than snaps, and keeps the album's colour
+     fade, so its transition list has to be restated here: the docked
+     rule's list carries a width transition this layout never uses, and
+     `left` runs on a different curve on the drawer. */
+  .app > .sidebar{
+    position:fixed; left:calc(-1 * var(--sidebar-w)); top:0; bottom:0;
+    transition: left .22s cubic-bezier(.25,.85,.35,1),
+                background-color var(--theme-transition) ease,
+                color var(--theme-transition) ease,
+                border-color var(--theme-transition) ease;
+  }
+  .sidebar.open{left:0;}
+  /* A 64px drawer would be useless, so the collapsed rail is a docked-layout
+     idea only: here every rule the toggle turns on is turned back off. */
+  html.sb-collapsed .app > .sidebar{width:var(--sidebar-w);}
+  html.sb-collapsed .sidebar-header{padding:20px 18px 8px;}
+  html.sb-collapsed .header-top-row{justify-content:flex-end;}
+  html.sb-collapsed .sidebar-close{margin:-4px -6px -4px 0;}
+  html.sb-collapsed .nav-item{justify-content:flex-start; padding:11px 10px;}
+  html.sb-collapsed .yt-pill{justify-content:flex-start; padding:11px 10px;}
+  html.sb-collapsed .nav-label{overflow:visible; white-space:normal;}
+  html.sb-collapsed .sidebar-close svg{transform:none;}
+  .sidebar-backdrop{display:block;}
+  .sidebar-backdrop.open{opacity:1; pointer-events:auto;}
+  .menu-btn{display:block;}
+  .player{left:0;}
+  /* The bar only follows a *docked* panel. A phone can still carry the
+     collapsed flag in storage from a desktop visit, and the rail rules are
+     all undone here - so the bar has to go back to the full width too. */
+  html.sb-collapsed .player{left:0;}
+  /* relative, not static: the glass and tint layers (::after / ::before)
+     are absolutely positioned, and on a static wrap their containing block
+     was the whole .main - the capsule's fill, blur and hairline stretched
+     across the entire page behind the content. Relative keeps the wrap in
+     flow exactly as static did, and makes it the anchor for its own
+     layers. */
+  .search-bar-wrap{position:relative; padding:12px 18px; flex-direction:column; align-items:stretch; gap:9px;}
+  .search-bar{max-width:none; flex:1 1 0; min-width:0; width:auto;}
+  .case-file{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+  body:not(.has-player) .case-file{padding-bottom:var(--player-gap);}
+  .home{--home-pad-top:16px; padding:var(--home-pad-top) 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+  body:not(.has-player) .home{padding-bottom:var(--player-gap);}
+  .home-row-head{margin-bottom:13px;}
+  .home-row-title{font-size:1.16rem;}
+  .home-row-scroller{gap:14px;}
+  .artists-page{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+  body:not(.has-player) .artists-page{padding-bottom:var(--player-gap);}
+  .releases-page{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+  body:not(.has-player) .releases-page{padding-bottom:var(--player-gap);}
+  .releases-grid{grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:24px 14px;}
+  /* The drawer layout gets the full window width back, so the column count
+     is free again - but still capped at six. */
+  .artists-grid{grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:24px 14px;}
+  .artist-page{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
+  body:not(.has-player) .artist-page{padding-bottom:var(--player-gap);}
+  .artist-head{gap:18px; margin-bottom:24px;}
+  /* The header stacks here, so the note takes the full width of its own row
+     rather than squeezing in beside the name. */
+  .artist-bio{flex:1 1 100%; min-width:0; align-self:stretch; margin-left:0;}
+  /* The page's own padding is 18px here and the header stacks, so the box
+     is re-anchored to that padding box; the fade stays matched to the gap
+     below the head (24 + 28 margins collapse to 28). The wash is fixed to
+     the viewport, so it needs the same fade numbers as the box. */
+  .artist-banner, .artist-wash{--artist-fade:28px; --artist-fade-hold:8px;}
+  .artist-banner{left:-18px; right:-18px; top:-16px;}
+  .artist-portrait{width:120px; height:120px;}
+  .artist-portrait .home-card-avatar{font-size:2.6rem;}
+  .artist-name{font-size:1.7rem;}
+  .artist-section{margin-top:28px;}
+  .artist-album-grid{grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:22px 14px;}
+  .stamp-row{gap:18px;}
+  .cover-mount{width:120px; height:120px;}
+  .stamp-title{font-size:1.4rem;}
+  .notes-card{max-width:none; width:100%;}
+  .more-album-card{width:104px;}
+  .more-album-cover{width:104px; height:104px;}
+  .credit-cell, .notes-cell, .release-cell{display:none;}
+  /* The hidden body cells had no matching header cells, so Notes /
+     Credits / File Date kept their widths and left three empty columns
+     pushing the table wider than the screen. */
+  .manifest thead th:nth-child(3),
+  .manifest thead th:nth-child(4),
+  .manifest thead th:nth-child(5){display:none;}
+  /* alignDescRowToRuntime() pins an exact pixel width to line the
+     description up with the runtime value - which on a phone is wider
+     than the screen. It bails out below 820px, this is the fallback. */
+  .album-desc-row{max-width:100%; width:100%; align-self:stretch;}
+  .album-desc{flex:1 1 auto; min-width:0;}
+  .player-links{display:none;}
+  #volume{display:none;}
+  .queue-drawer{width:100%; max-width:calc(100vw - var(--queue-left, 0px)); top:var(--shell-gap);}
+}
+
+/* There used to be a 821-839px band here that dropped the release, credit
+   and notes columns: at a 280px panel the case file had 438px of content
+   for a 499px table, so it hung past .main's right edge. At 210px the
+   narrowest case (821px) leaves 508px, which fits - so the columns stay. */
+
+/* The drawer slide and its dimmer are the two longest-running motion on
+   the page, so they honour the same switch as the equaliser and the
+   skeleton shimmer. The drawer still opens and closes, and the docked panel
+   still collapses to its rail, just instantly - and the player bar snaps
+   its left edge along with it instead of sliding on its own. */
+@media (prefers-reduced-motion: reduce){
+  .app > .sidebar, .sidebar-backdrop, .player{transition:none;}
+}
+
+/* ---------- phone: the bar stacks into three rows ---------- */
+/* 150 + 150 side columns plus a 207px transport row needs 592px, so at
+   phone widths the centre column had 0–46px and the controls sat on top
+   of the title. Stacking gives every row its own line instead. */
+@media (max-width:600px){
+  /* 40 (cover) + 64 (transport + progress) + 42 (filter/queue/close) plus
+     8px of padding top and bottom is 162, so the old 128 clipped the last
+     row off the bottom of the bar. The extra height is the price of the
+     three-row stack; .case-file reserves it through --player-h. */
+  :root{--player-h:164px;}
+  .player{
+    flex-wrap:wrap; align-content:center; align-items:center;
+    gap:0; height:calc(var(--player-h) + env(safe-area-inset-bottom, 0px));
+    padding:8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  /* 100% basis, not 0: with a 0 basis this column contributes nothing to
+     the line's hypothetical width, so .player-center's own 100% basis fit
+     beside it on the same row and shrank it to zero - the cover, the track
+     title and the artist line were all clipped away, leaving a bar with
+     nothing but controls. Claiming a full row forces the wrap the three-row
+     layout is built on. */
+  .player-left{width:auto; flex:1 1 100%; min-width:0; gap:10px;}
+  .player-track{gap:10px;}
+  .player-cover{width:40px; height:40px; border-radius:5px;}
+  .player-title{font-size:.88rem;}
+  .player-sub{font-size:.74rem;}
+  .player-extra{width:auto; flex:0 0 auto; gap:4px; min-width:0;}
+  /* Touch targets are padded to 40px here, so the cluster's internal gap is
+     already wide - widen the divider on its right and trim the pair's own
+     horizontal padding so the two glyphs still read as closer than the
+     button that follows them. */
+  .ctrl-group{margin-right:6px;}
+  .ctrl-group .ctrl-btn{padding:12px 10px;}
+  /* This row sits at the left of the bar, so a right-anchored panel opened
+     off the left edge of the screen (x = -153 on a 390px phone). Anchor it
+     to the button's left edge instead so it opens inward. */
+  .fx-menu{left:-4px; right:auto;}
+  .player-center{
+    flex:1 1 100%; width:100%; align-self:auto;
+    justify-content:flex-start; gap:2px; padding-top:2px;
+  }
+  .ctrl-row{gap:10px;}
+  .ctrl-row-core{gap:4px;}
+  .progress-row{max-width:none; width:100%;}
+  /* With the three data columns gone the table is only #/Title/Time/Links,
+     but a long unbreakable word in a title still set a min-content width
+     wider than a 320px screen. `anywhere` (unlike break-word) counts
+     toward min-content, so the table can finally shrink to fit. */
+  .manifest td{padding:12px 8px;}
+  .manifest thead th{padding:9px 8px;}
+  .title-cell, .title-cell .t-name, .title-cell .t-features{overflow-wrap:anywhere;}
+  /* Phones have hardware volume, and the volume slider is already gone
+     below 820 - the mute toggle was the last button that had nowhere to
+     go without squeezing the title to nothing. */
+  #muteBtn{display:none;}
+  /* 40px touch targets: padding is free on an icon button. */
+  .ctrl-btn{padding:12px;}
+  .ctrl-btn.skip{padding:10px;}
+  .ctrl-btn.skip svg{width:22px; height:22px;}
+  #shuffleBtn svg, #repeatBtn svg, #queueBtn svg, #filterBtn svg,
+  #songInfoBtn svg{width:17px; height:17px;}
+  #muteBtn svg, #closeBtn svg{width:18px; height:18px;}
+}
+
+/* ---------- anything with a touch screen ----------
+   These are capability fixes, not width fixes: a tablet at 1024px has the
+   same problems as a phone. */
+@media (hover:none){
+  /* Nothing can be revealed by hovering, so the row's links menu and its
+     play glyph have to be permanently on. */
+  .link-menu-wrap{opacity:1; pointer-events:auto;}
+  .link-menu-btn{width:40px; height:40px; font-size:1.15rem;}
+  .num-cell{width:auto;}
+  .num-cell .n{display:none;}
+  .num-cell .p{display:inline-block; color:var(--stamp-fixed);}
+  .row-play{width:38px; height:38px; padding:0; margin:-8px 0;}
+
+  /* iOS zooms the whole page in when a focused input is under 16px and
+     never zooms back out. */
+  .search-input{font-size:16px;}
+
+  /* No grey flash on tap, and no 300ms double-tap-zoom wait. */
+  .ctrl-btn, .btn, .row-play, .link-menu-btn, .nav-item,
+  .more-album-card, .search-result-item, .changelog-item,
+  .queue-item, .queue-close, .queue-clear-btn, .desc-modal-close,
+  .cover-viewer-close, .sidebar-close, .menu-btn,
+  .search-clear, .search-result-goto, .changelog-item-goto,
+  .manifest tbody tr{
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+  }
+  /* Two blurred, animated surfaces are expensive to composite on a phone.
+     Dropping the blur on its own isn't enough, though: both gradients end
+     28% transparent on the assumption that the blur will swallow whatever
+     scrolls underneath, so without it the album's ☆/Download/⋯ pills read
+     straight through the player bar. Nearly-opaque stops cost far less
+     than the blur did and look the same. */
+  .player, .queue-drawer{backdrop-filter:none; -webkit-backdrop-filter:none;}
+  .player{
+    background:linear-gradient(to top,
+      rgba(var(--sidebar-rgb),1) 0%,
+      rgba(var(--sidebar-rgb),.98) 65%,
+      rgba(var(--sidebar-rgb),.96) 100%);
+  }
+  .queue-drawer{
+    background:linear-gradient(to left,
+      rgba(var(--bg-elevated-rgb),1) 0%,
+      rgba(var(--bg-elevated-rgb),.98) 65%,
+      rgba(var(--bg-elevated-rgb),.96) 100%);
+  }
+}
+
+/* ---------- release-day balloons (easter egg) ----------
+   A comp whose release date lands on today's calendar day opens with a
+   bunch of balloons climbing the screen. All of it is decoration: the
+   field never takes pointer events, and it is layered above the page and
+   the player bar (72) but below the modals (80) and the cover viewer
+   (200), so anything the visitor actually opened stays on top of it.
+
+   The shapes are deliberately plain - one flat colour, a small knot and a
+   thin string. Shading and drop shadows only read as noise at this size,
+   and a solid silhouette is what makes a balloon look like a balloon.
+
+   The motion is split across two elements. The outer one owns the climb
+   and nothing else; the inner one owns the sway and the spin. A single
+   transform could not do both without locking the sway's speed to the
+   flight time, since it would have to live in the same keyframes. */
+.balloon-field{
+  position:fixed; inset:0; z-index:75; pointer-events:none; overflow:hidden;
+}
+.balloon{
+  position:absolute; left:var(--x); bottom:0;
+  width:var(--w); height:calc(var(--w) * 1.2);
+  /* --x is the balloon's centre line, so a wide one at the edge of the
+     screen still hangs inside the frame instead of being cut in half. */
+  margin-left:calc(var(--w) / -2);
+  /* `both`, not `forwards`: the climb is staggered, and without the
+     backwards half of the fill a balloon waits out its delay fully visible
+     on the bottom edge - which is what made the bunch look parked along the
+     foot of the page the moment it opened. */
+  animation:balloonRise var(--d) linear var(--delay) both;
+  will-change:transform;
+}
+@keyframes balloonRise{
+  /* Start a full balloon - plus its knot and string - below the foot of the
+     page, measured off the balloon itself instead of a fixed offset. A flat
+     140px was fine for small balloons but a wide screen gets 200px-tall
+     ones, and their shoulders peeked over the bottom edge while they waited
+     out their delay, which is what made the bunch look parked there. */
+  from{transform:translate3d(0, calc(100% + var(--w) * 0.62 + 10px), 0);}
+  to{transform:translate3d(0, -165vh, 0);}
+}
+.balloon-body{
+  position:relative; display:block; width:100%; height:100%;
+  border-radius:50%;
+  background:var(--c);
+  /* Rotating about the foot makes the balloon pivot on its string rather
+     than spin around its middle. */
+  transform-origin:50% 100%;
+  animation:balloonSway var(--sd) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes balloonSway{
+  from{transform:translateX(calc(var(--drift) * -1)) rotate(calc(var(--tilt) * -1));}
+  to{transform:translateX(var(--drift)) rotate(var(--tilt));}
+}
+/* The tied-off point at the foot of the balloon. */
+.balloon-body::before{
+  content:""; position:absolute; left:50%; bottom:-7px;
+  width:11px; height:9px; margin-left:-5.5px;
+  background:var(--c);
+  clip-path:polygon(0 0, 100% 0, 50% 100%);
+}
+/* One thin curve, sized off the balloon so it stays in proportion. */
+.balloon-body::after{
+  content:""; position:absolute; left:50%; top:calc(100% - 3px);
+  width:calc(var(--w) * 0.32); height:calc(var(--w) * 0.6);
+  margin-left:calc(var(--w) * -0.16);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 44'%3E%3Cpath d='M11 1c0 8 7 12 7 20 0 9-7 12-7 22' fill='none' stroke='rgba(255,255,255,.34)' stroke-width='1.2'/%3E%3C/svg%3E") no-repeat center top / 100% 100%;
+}
