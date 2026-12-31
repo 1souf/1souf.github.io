@@ -38,6 +38,14 @@
        dimmed on top of its 86% panel fill. One number for all three so they
        stay the same tone; raise it to darken them together. */
     --glass-dim:.3;
+    /* How much the floating chrome glass frosts what is behind it. Also one
+       number for all three bars. It used to be 22px, which smeared any cover
+       that scrolled underneath into a flat wash - the 86% fill plus the veil
+       already let only ~10% of the backdrop through, and at 22px that 10%
+       carried no colour at all, so a bright pink sleeve read as plain grey.
+       6px keeps the fill soft (no crisp artwork edges, still clearly glass)
+       but lets the cover's own colour and shapes show through. */
+    --glass-blur:6px;
     /* How long a surface takes to fade to a new album theme. Lives here
        rather than only in the JS-injected rule below so that surfaces which
        own their own transition (the mobile drawer) can reuse the same value
@@ -96,15 +104,15 @@
   .sidebar{
     position:relative; width:var(--sidebar-w); flex-shrink:0;
     margin:var(--shell-gap) 0 var(--shell-gap) var(--shell-gap);
-    /* The search pill's glass, to the letter: the panel colour at 86% over a
-       22px blur, plus the shared --glass-dim black veil that pulls all three
-       chrome bars down to the same darker tone. It used to be the solid
-       --panel colour, which read brighter than the pill over the dark shell
-       - and 94% still read a shade lighter, because the pill's 14% of shell
-       showing through is what darkens it. */
+    /* The search pill's glass, to the letter: the panel colour at 86% over
+       the shared --glass-blur, plus the shared --glass-dim black veil that
+       pulls all three chrome bars down to the same darker tone. It used to
+       be the solid --panel colour, which read brighter than the pill over
+       the dark shell - and 94% still read a shade lighter, because the
+       pill's 14% of shell showing through is what darkens it. */
     background-color:rgba(var(--panel-rgb),.86);
     background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
-    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur));
     border:1px solid var(--panel-border);
     border-radius:var(--panel-radius);
     box-shadow:var(--panel-shadow);
@@ -403,7 +411,7 @@
     border-radius:inherit;
     background-color:rgba(var(--panel-rgb),.86);
     background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
-    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    backdrop-filter:blur(var(--glass-blur)); -webkit-backdrop-filter:blur(var(--glass-blur));
     box-shadow:inset 0 0 0 1px var(--panel-border);
     transition:background-color var(--theme-transition) ease, box-shadow .3s ease;
   }
@@ -1251,13 +1259,13 @@
     right:calc(var(--shell-gap) + var(--scrollbar-w, 0px)); bottom:var(--shell-gap); height:var(--player-h);
     max-width:1024px; margin:0 auto;
     /* Same glass as the search pill (see .sidebar): the panel colour at 86%
-       plus the shared --glass-dim veil. The extra brightness(.75) is only
-       there because the bar floats over the page, not the shell - it dims
-       whatever scrolls underneath so the bar holds the pill's tone instead of
-       taking on the artwork's. */
+       plus the shared --glass-dim veil and --glass-blur. The extra
+       brightness(.75) is only there because the bar floats over the page,
+       not the shell - it dims whatever scrolls underneath so the bar holds
+       the pill's tone instead of taking on the artwork's. */
     background-color:rgba(var(--panel-rgb),.86);
     background-image:linear-gradient(rgba(0,0,0,var(--glass-dim)), rgba(0,0,0,var(--glass-dim)));
-    backdrop-filter:blur(22px) brightness(.75); -webkit-backdrop-filter:blur(22px) brightness(.75);
+    backdrop-filter:blur(var(--glass-blur)) brightness(.75); -webkit-backdrop-filter:blur(var(--glass-blur)) brightness(.75);
     border:1px solid var(--panel-border);
     /* A full capsule like the search pill: both ends are semicircles rather
        than rounded corners. */
