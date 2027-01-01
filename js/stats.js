@@ -421,10 +421,29 @@ function bucketTotal(bucket){
    pixels rather than as a fixed viewBox scaled to fit - a 720-unit
    viewBox squeezed into a 320px phone would shrink the month labels to
    about 4px. Anything width-dependent is therefore re-painted on resize.
+
+   Scaling. The sheet's monthly counts are lopsided: one month can carry
+   99 songs while the months around it carry 5 to 20, and whole years
+   differ by two orders of magnitude (2 songs in 2023, 219 in 2026). A
+   single linear axis across every year - what this page used to do - left
+   the quiet years as a flat line on the floor and even the busy years
+   looking flat outside their one spike. So each year is now scaled to
+   itself, on a square-root vertical axis:
+     - own axis: every card uses its full height, so the shape of the
+       year is readable whatever its total. The header still carries the
+       year total, its change against the year before and its peak month
+       count, which is where the across-year comparison belongs; the
+       chart's own axis labels show the scale it was drawn on.
+     - square root: y = sqrt(v / top). It pulls the low months up off the
+       baseline (a 16 next to a 99 sits at 40% height, not 16%) without
+       the brutal compression of a log scale, which would have flattened
+       everything into the top half instead. Gridlines sit at round song
+       counts chosen to fall roughly evenly on that axis, and each month's
+       count is printed above its dot so the exact value never depends on
+       reading the curve.
    ===================================================================== */
 
 let STATS = null;        // last aggregate() result
-let chartTop = 10;       // y-axis maximum, shared by every year block
 let totalRuntimeSeconds = null; // survives re-renders when the filter changes
 
 // The twelve monthly counts for one year, for whatever is selected.
@@ -447,17 +466,46 @@ function visibleYears(stats){
   return years;
 }
 
-// Rounds a raw axis step up to the next 1/2/5 x 10^n, so the gridlines
-// land on whole numbers of songs instead of 8.4s.
-function niceStep(raw){
+// Round axis top at or just above a year's busiest month (1 / 2 / 2.5 / 5
+// x 10^n): 99 -> 100, 50 -> 50, 37 -> 50, 21 -> 25, 16 -> 20, 3 -> 5.
+function niceCeil(raw){
+  if (raw <= 1) return 1;
   const exp = Math.floor(Math.log10(raw));
   const base = Math.pow(10, exp);
   const n = raw / base;
-  const mult = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  const mult = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
   return mult * base;
 }
 
-const CHART = { padL: 34, padR: 10, padT: 12, padB: 24 };
+// Gridline values for a square-root axis. The lines sit at round song
+// counts (whole numbers, 1-2-2.5-5 series) picked to land roughly evenly
+// once passed through sqrt, so the labels stay readable - 0, 5, 25, 50,
+// 100 on a 100-top year - while the uneven pixel gaps between them are the
+// visible tell that the axis is not linear.
+function sqrtTicks(top){
+  const cands = [];
+  for (let e = 0; e <= 6; e++){
+    for (const m of [1, 2, 2.5, 5]){
+      const v = m * Math.pow(10, e);
+      if (Number.isInteger(v) && v > 0 && v < top) cands.push(v);
+    }
+  }
+  const ticks = [0];
+  for (let k = 1; k <= 3; k++){
+    const target = top * Math.pow(k / 4, 2);
+    let best = null;
+    for (const v of cands){
+      if (ticks.includes(v)) continue;
+      if (best === null || Math.abs(v - target) < Math.abs(best - target)) best = v;
+    }
+    if (best !== null) ticks.push(best);
+  }
+  ticks.push(top);
+  return ticks.sort((a, b) => a - b);
+}
+
+// padT leaves room for the peak month's value label above its dot.
+const CHART = { padL: 34, padR: 10, padT: 16, padB: 24 };
 
 function render(stats){
   const slot = document.getElementById('statsContent');
@@ -472,12 +520,6 @@ function render(stats){
   }
 
   const years = visibleYears(stats);
-
-  // One shared scale for every year block: a quiet year should look quiet
-  // next to a busy one, which is the whole point of showing them together.
-  const viewMax = years.reduce((m, y) => Math.max(m, ...seriesFor(stats, y)), 0);
-  const step = Math.max(1, niceStep(Math.max(viewMax, 1) / 5));
-  chartTop = step * 5;
 
   // The busiest month follows the filter too - it sits directly above the
   // charts and would otherwise contradict them.
@@ -506,6 +548,9 @@ function render(stats){
   years.forEach(year => {
     const values = seriesFor(stats, year);
     const total = values.reduce((a, b) => a + b, 0);
+    // The chart is drawn against this year's own peak, so the peak is
+    // stated here rather than left for the reader to infer from the axis.
+    const peak = Math.max(...values);
     // Change against the year before, but only when that year actually had
     // something - "+42" measured against an empty 2022 says nothing.
     const prevTotal = (year - 1 >= stats.minYear)
@@ -519,9 +564,9 @@ function render(stats){
     html += `<div class="year-block">
       <div class="year-header">
         <span class="year-label">${year}</span>
-        <span class="year-total">${total.toLocaleString()} song${total === 1 ? '' : 's'}${deltaHtml}</span>
+        <span class="year-total">${total.toLocaleString()} song${total === 1 ? '' : 's'} · peak ${peak}${deltaHtml}</span>
       </div>
-      <div class="chart" data-year="${year}" role="img" aria-label="${year}: ${total} song${total === 1 ? '' : 's'} across the year"></div>
+      <div class="chart" data-year="${year}" role="img" aria-label="${year}: ${total} song${total === 1 ? '' : 's'} across the year, busiest month ${peak}"></div>
     </div>`;
   });
 
@@ -545,9 +590,13 @@ function paintChart(container, year, values, animate){
   const { padL, padR, padT, padB } = CHART;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
-  const stepValue = chartTop / 5;
+  // This year's own axis: top is the busiest month rounded up to a friendly
+  // number, and the vertical position of a count is its square root over
+  // that top (see the block comment above the chart code).
+  const axisTop = niceCeil(Math.max(1, ...values));
+  const sqrtTop = Math.sqrt(axisTop);
   const x = i => padL + (i / 11) * plotW;
-  const y = v => padT + plotH - (v / chartTop) * plotH;
+  const y = v => padT + plotH - (Math.sqrt(Math.max(0, v)) / sqrtTop) * plotH;
   const gid = `chartFill-${year}`;
 
   const parts = [];
@@ -556,13 +605,13 @@ function paintChart(container, year, values, animate){
       <stop offset="100%" style="stop-color:var(--stamp);stop-opacity:0"/>
     </linearGradient></defs>`);
 
-  // Horizontal gridlines + their value labels.
-  for (let i = 0; i <= 5; i++){
-    const v = stepValue * i;
+  // Horizontal gridlines + their value labels: round counts at their
+  // square-root heights, so the gaps between lines are uneven by design.
+  sqrtTicks(axisTop).forEach(v => {
     const gy = y(v);
     parts.push(`<line class="chart-grid" x1="${padL}" y1="${gy.toFixed(1)}" x2="${padL + plotW}" y2="${gy.toFixed(1)}"/>`);
     parts.push(`<text class="chart-axis" x="${padL - 8}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end">${Math.round(v)}</text>`);
-  }
+  });
 
   // Month labels. On a narrow chart every other month is dropped rather
   // than letting the abbreviations run into each other.
@@ -579,8 +628,19 @@ function paintChart(container, year, values, animate){
 
   parts.push(`<path d="${areaPath}" fill="url(#${gid})"/>`);
   parts.push(`<path class="chart-line${animate ? ' draw' : ''}" pathLength="1" d="${linePath}"/>`);
+  // The count above every non-zero month. Dropped when the months get too
+  // close for a number to sit between them (narrow windows); the hover
+  // tooltip still has the exact value there. The first and last months'
+  // labels shift inward and anchor to the side, so the January one never
+  // stacks on top of the axis label at the left edge.
+  const showValues = (plotW / 11) >= 26;
   pts.forEach((p, i) => {
     parts.push(`<circle class="chart-dot${values[i] ? '' : ' zero'}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6"/>`);
+    if (showValues && values[i] > 0) {
+      const anchor = i === 0 ? 'start' : i === 11 ? 'end' : 'middle';
+      const dx = i === 0 ? 6 : i === 11 ? -6 : 0;
+      parts.push(`<text class="chart-val" x="${(p[0] + dx).toFixed(1)}" y="${(p[1] - 8).toFixed(1)}" text-anchor="${anchor}">${values[i]}</text>`);
+    }
   });
   parts.push(`<line class="chart-cursor" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}"/>`);
   parts.push(`<circle class="chart-focus" r="4.5" cx="0" cy="0"/>`);

@@ -80,7 +80,9 @@ html{scrollbar-color:var(--border-light) transparent;}
    One line chart per year instead of twelve monthly columns. The month
    counts are plotted as a single continuous line with a soft fill under
    it, so a year reads as one shape - where the sprints were, where it
-   went quiet - rather than as twelve separate bars. */
+   went quiet - rather than as twelve separate bars. Each year is drawn
+   against its own busiest month on a square-root vertical axis (see the
+   scaling note in js/stats.js), so the quiet months stay off the floor. */
 .chart{position:relative; width:100%; height:200px;}
 .chart svg{display:block; width:100%; height:100%;}
 
@@ -92,6 +94,15 @@ html{scrollbar-color:var(--border-light) transparent;}
 }
 .chart-dot{fill:var(--bg-elevated); stroke:var(--stamp); stroke-width:1.5;}
 .chart-dot.zero{opacity:.4;}
+/* The count printed above each non-zero dot. A background-coloured halo
+   (paint-order keeps it under the fill) lifts the number off the area
+   gradient and the line where they cross behind it. */
+.chart-val{
+  fill:var(--text); opacity:.72;
+  font-family:var(--mono); font-size:9px; font-weight:700; letter-spacing:.01em;
+  paint-order:stroke; stroke:var(--bg-elevated); stroke-width:3px; stroke-linejoin:round;
+  pointer-events:none;
+}
 .chart-cursor{stroke:var(--stamp); stroke-width:1; stroke-dasharray:3 3; opacity:0;}
 .chart-cursor.on{opacity:.5;}
 .chart-focus{opacity:0;}
