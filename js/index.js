@@ -1174,6 +1174,18 @@ function updateEditCounter(){
   requestAnimationFrame(step);
 }
 
+// The quiet totals at the top-left of the Artists page: edits, then artists
+// - the same two figures as the Info modal's counters, read from the same
+// helpers so the two can never disagree. The markup is rebuilt with the
+// grid in renderArtists(), which calls this right after; a background sheet
+// refresh redraws that page and so refills them too.
+function updateTopStats(){
+  const editsEl = el('topStatEdits');
+  const artistsEl = el('topStatArtists');
+  if (editsEl) editsEl.textContent = countAllEdits().toLocaleString();
+  if (artistsEl) artistsEl.textContent = countAllArtists().toLocaleString();
+}
+
 /* ---------------- deep linking (#artists, #Artist, #Artist/Section/Album) ----------------
    The URL hash mirrors whatever page is open — the artists tab, an artist
    page or an album — so copying the address bar always gets you (or whoever
@@ -2015,6 +2027,15 @@ function renderArtists(){
     .sort((x, y) => (y.edits - x.edits) || (y.releases - x.releases) || x.name.localeCompare(y.name));
 
   el('content').innerHTML = `<div class="artists-page" id="artistsView">
+    <!-- Sheet totals for this tab only: labels first, then the figures.
+         They live in the page (not the sticky search wrap) so they sit at
+         the page's left gutter and scroll away with the grid; CSS pins them
+         to the search pill's row (see .artists-stats). -->
+    <div class="artists-stats" id="topStats" aria-label="Sheet totals">
+      <span class="artists-stat"><span class="artists-stat-label">Edits</span> <span class="artists-stat-value" id="topStatEdits">—</span></span>
+      <span class="artists-stat-sep" aria-hidden="true"></span>
+      <span class="artists-stat"><span class="artists-stat-label">Artists</span> <span class="artists-stat-value" id="topStatArtists">—</span></span>
+    </div>
     <div class="artists-grid">
       ${list.map((a, i) => artistCardHtml(
         a.name,
@@ -2024,6 +2045,9 @@ function renderArtists(){
       )).join("")}
     </div>
   </div>`;
+
+  // The totals are built with the grid, so they are filled with it.
+  updateTopStats();
 
   const pageEl = el('artistsView');
 

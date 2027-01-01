@@ -461,6 +461,33 @@ html.sb-collapsed .nav-caret{display:none;}
 .search-clear svg{width:15px; height:15px; display:block;}
 .search-bar.has-value .search-clear{display:inline-flex;}
 
+/* ---------- sheet totals on the Artists tab ----------
+   The two totals (edits, then artists) fill the open strip left of the
+   search pill, but they belong to the page rather than to the chrome: they
+   are rendered inside #artistsView and scroll away with the grid while the
+   pill stays pinned. Left-aligned to the page's own 44px gutter - the same
+   edge the artist cards start on - and centred on the pill's 51px row.
+   .artists-page is not a positioned box, so `absolute` resolves against
+   .main (position:relative), which is also the scroller: that is what makes
+   the block travel with the content instead of sticking like the wrap.
+   Labels come first (dim, small uppercase) with the figure right beside
+   them in white display type - the Info modal's pairing read left to
+   right: "EDITS 443 | ARTISTS 21". */
+.artists-stats{
+  position:absolute; top:var(--shell-gap); left:44px; height:51px;
+  display:flex; align-items:center; gap:12px;
+  white-space:nowrap; pointer-events:none;
+  font-family:var(--mono); font-size:.68rem; font-weight:700;
+  letter-spacing:.1em; text-transform:uppercase; color:var(--text-dim);
+}
+.artists-stat{display:inline-flex; align-items:baseline; gap:8px;}
+.artists-stat-value{
+  font-family:var(--display); font-weight:700; font-size:.95rem; line-height:1;
+  letter-spacing:0; text-transform:none; color:var(--stamp-fixed);
+  font-variant-numeric:tabular-nums;
+}
+.artists-stat-sep{width:1px; height:11px; background:var(--border-light); flex:none;}
+
 .search-results{
   display:none;
   position:absolute; top:calc(100% + 8px); left:0; right:0;
@@ -2073,6 +2100,21 @@ body.has-player .queue-list{padding-bottom:calc(var(--player-h) + var(--shell-ga
   .title-cell, .notes-cell, .credit-cell{overflow-wrap:anywhere;}
 }
 
+/* The totals start at the page's 44px gutter and run ~185px to the right, so
+   they need a clear strip of that much plus ~40px of air before the 500px
+   pill. Below this window width the strip is too narrow, so they come off
+   rather than crowd the bar. */
+@media (max-width:1270px){
+  .artists-stats{display:none;}
+}
+/* The collapsed rail hands 146px back to the content column, so between
+   those widths the strip is wide enough again - but only with the rail
+   actually collapsed. 1120 keeps ~40px of air between the totals and the
+   pill once the numbers grow a digit. */
+@media (min-width:1120px) and (max-width:1270px){
+  html.sb-collapsed .artists-stats{display:flex;}
+}
+
 /* A landscape phone is 844px wide, so a width-only breakpoint left it with
    the full desktop sidebar and a content column it could not fit.
    Touch devices get the drawer layout out to 900px; a desktop window of
@@ -2120,6 +2162,10 @@ body.has-player .queue-list{padding-bottom:calc(var(--player-h) + var(--shell-ga
      layers. */
   .search-bar-wrap{position:relative; padding:12px 18px; flex-direction:column; align-items:stretch; gap:9px;}
   .search-bar{max-width:none; flex:1 1 0; min-width:0; width:auto;}
+  /* The capsule fills the row here, so there is no strip beside it for the
+     totals - and the collapsed-rail rule that re-shows them must not leak
+     into this layout, where html.sb-collapsed is still on the root. */
+  .artists-stats, html.sb-collapsed .artists-stats{display:none;}
   .case-file{padding:16px 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
   body:not(.has-player) .case-file{padding-bottom:var(--player-gap);}
   .home{--home-pad-top:16px; padding:var(--home-pad-top) 18px calc(var(--player-h) + var(--player-gap) + env(safe-area-inset-bottom, 0px));}
