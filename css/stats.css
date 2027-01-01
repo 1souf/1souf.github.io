@@ -72,7 +72,10 @@ html{scrollbar-color:var(--border-light) transparent;}
 .summary-label{font-size:.62rem; color:var(--text-dim); letter-spacing:.08em; text-transform:uppercase;}
 
 .year-block{margin-bottom:28px; padding:22px 22px 18px; background:var(--bg-elevated); border:1px solid var(--border); border-radius:6px;}
-.year-header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:20px;}
+/* 26px rather than 20px: a tooltip hovering the peak month rises above the
+   top of the plot, and this gap is where it lands - it needs to clear the
+   header text without touching it. */
+.year-header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:26px;}
 .year-label{font-family:var(--display); font-weight:800; font-size:1.3rem;}
 .year-total{color:var(--text-dim); font-size:.72rem; letter-spacing:.03em;}
 
@@ -105,7 +108,10 @@ html{scrollbar-color:var(--border-light) transparent;}
 }
 .chart-cursor{stroke:var(--stamp); stroke-width:1; stroke-dasharray:3 3; opacity:0;}
 .chart-cursor.on{opacity:.5;}
-.chart-focus{opacity:0;}
+/* The hovered month's dot: the plain dot enlarged to a solid white point
+   with a card-coloured ring around it. Without the explicit fill an SVG
+   circle defaults to black, which read as the dot turning into a hole. */
+.chart-focus{fill:var(--stamp); stroke:var(--bg-elevated); stroke-width:2; opacity:0; pointer-events:none;}
 .chart-focus.on{opacity:1;}
 
 /* Draw-in: the path carries pathLength="1", so the dash maths works at

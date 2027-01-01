@@ -700,11 +700,15 @@ function paintChart(container, year, values, animate){
     const scale = svgBox.width / W;
     const left = (svgBox.left - box.left) + px * scale;
     const top = (svgBox.top - box.top) + py * scale;
-    // Clamp against the tooltip's own measured size rather than a guessed
-    // half-width, so it never hangs off either edge of the chart.
+    // Clamp horizontally so it never hangs off either edge of the chart.
+    // Vertically it always sits above the dot with no top clamp: the peak
+    // month's dot is only padT from the top of the plot, so keeping the
+    // tooltip inside the box would push it back down over the very peak it
+    // is describing. Instead it is allowed to rise past the top edge into
+    // the gap under the year header, which clips nothing.
     const halfW = tip.offsetWidth / 2;
     tip.style.left = `${Math.max(halfW + 4, Math.min(box.width - halfW - 4, left))}px`;
-    tip.style.top = `${Math.max(tip.offsetHeight + 4, top - 8)}px`;
+    tip.style.top = `${top - 10}px`;
   });
 }
 
