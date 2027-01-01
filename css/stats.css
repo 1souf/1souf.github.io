@@ -72,10 +72,11 @@ html{scrollbar-color:var(--border-light) transparent;}
 .summary-label{font-size:.62rem; color:var(--text-dim); letter-spacing:.08em; text-transform:uppercase;}
 
 .year-block{margin-bottom:28px; padding:22px 22px 18px; background:var(--bg-elevated); border:1px solid var(--border); border-radius:6px;}
-/* 26px rather than 20px: a tooltip hovering the peak month rises above the
-   top of the plot, and this gap is where it lands - it needs to clear the
-   header text without touching it. */
-.year-header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:26px;}
+/* 38px rather than 20px: a tooltip hovering the peak month sits above that
+   month's count label, so its bubble rises past the top of the plot and
+   lands in this gap - it needs to clear the header text without touching
+   it. */
+.year-header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:38px;}
 .year-label{font-family:var(--display); font-weight:800; font-size:1.3rem;}
 .year-total{color:var(--text-dim); font-size:.72rem; letter-spacing:.03em;}
 
@@ -125,6 +126,16 @@ html{scrollbar-color:var(--border-light) transparent;}
   background:var(--bg); border:1px solid var(--border-light);
   color:var(--text); font-size:.66rem; letter-spacing:.02em; white-space:nowrap;
   transform:translate(-50%, -100%); opacity:0; transition:opacity .12s ease;
+}
+/* Speech-bubble tail: a rotated square whose two lower edges are the only
+   ones bordered, so it reads as a small chevron pointing down at the dot.
+   Its fill matches the bubble so it covers the border underneath it, and
+   it rides --arrow-x, which the hover handler keeps aligned with the dot. */
+.chart-tip::after{
+  content:""; position:absolute; left:var(--arrow-x, 50%); bottom:-4px;
+  width:7px; height:7px; background:var(--bg);
+  border-right:1px solid var(--border-light); border-bottom:1px solid var(--border-light);
+  transform:translateX(-50%) rotate(45deg);
 }
 .chart-tip.on{opacity:1;}
 .chart-tip b{font-weight:700;}

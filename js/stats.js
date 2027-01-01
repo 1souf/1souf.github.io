@@ -504,8 +504,9 @@ function sqrtTicks(top){
   return ticks.sort((a, b) => a - b);
 }
 
-// padT leaves room for the peak month's value label above its dot.
-const CHART = { padL: 34, padR: 10, padT: 16, padB: 24 };
+// padT leaves room for the peak month's value label above its dot, and for
+// the hover tooltip to sit above that label without leaving the card.
+const CHART = { padL: 34, padR: 10, padT: 22, padB: 24 };
 
 function render(stats){
   const slot = document.getElementById('statsContent');
@@ -701,14 +702,21 @@ function paintChart(container, year, values, animate){
     const left = (svgBox.left - box.left) + px * scale;
     const top = (svgBox.top - box.top) + py * scale;
     // Clamp horizontally so it never hangs off either edge of the chart.
-    // Vertically it always sits above the dot with no top clamp: the peak
-    // month's dot is only padT from the top of the plot, so keeping the
-    // tooltip inside the box would push it back down over the very peak it
-    // is describing. Instead it is allowed to rise past the top edge into
-    // the gap under the year header, which clips nothing.
+    // Vertically it floats above the month's own count label - the number
+    // printed above the dot - not just above the dot, with the arrow on
+    // its underside pointing back down at the dot. That is ~54px above the
+    // dot, so for the peak month it rises past the top of the plot into the
+    // gap under the year header (sized for it in .year-header); keeping it
+    // inside the box would push it back down over the number it is
+    // describing. The arrow rides --arrow-x so it keeps pointing at the
+    // dot even when the bubble itself is clamped at a chart edge.
+    const TIP_LIFT = 28;
     const halfW = tip.offsetWidth / 2;
-    tip.style.left = `${Math.max(halfW + 4, Math.min(box.width - halfW - 4, left))}px`;
-    tip.style.top = `${top - 10}px`;
+    const tipLeft = Math.max(halfW + 4, Math.min(box.width - halfW - 4, left));
+    tip.style.left = `${tipLeft}px`;
+    tip.style.top = `${top - TIP_LIFT}px`;
+    const arrowX = Math.max(10, Math.min(tip.offsetWidth - 10, left - (tipLeft - halfW)));
+    tip.style.setProperty('--arrow-x', `${arrowX.toFixed(1)}px`);
   });
 }
 
