@@ -4065,15 +4065,14 @@ window.addEventListener('resize', () => {
    which makes each line a proper viewport instead of relying on a fade.
 
    The ghosts carry the marquee's current offset so a title that was mid-
-   scroll doesn't jump back to its start on the way out, and the box keeps
-   the wider of the two pairs for the length of the slide so neither the
-   outgoing tail is cut short nor the incoming text starts inside the box. */
+   scroll doesn't jump back to its start on the way out, and the box's width
+   rides along with the slide - opening or closing from the first frame - so
+   the download icon beside it moves in step with the text instead of
+   waiting for the slide to end before it starts travelling. */
 
 const PLAYER_SLIDE_MS = 380;
-const PLAYER_SLIDE_SETTLE_MS = 240;
 const PLAYER_SLIDE_EASE = 'cubic-bezier(.3,.7,.3,1)';
 let playerSlide = null;
-let playerSlideEpoch = 0;
 /* Direction handed to the next playSongAt() by callers that know better than
    the tracklist comparison (queue, shuffle, random, wrapping past an end). */
 let pendingSlideDir = 0;
@@ -4105,7 +4104,6 @@ function snapMarqueeFadeNone(m){
 }
 
 function cancelPlayerSlide(){
-  playerSlideEpoch++;
   if (!playerSlide) return;
   const s = playerSlide;
   playerSlide = null;
@@ -4150,18 +4148,18 @@ function startPlayerTextSlide(dir, oldTitleHtml, oldSubHtml, oldW){
   });
   travel = Math.ceil(travel) + 2;
 
-  // Hold the wider box for the slide. When the new pair is wider the box
-  // opens along with the slide instead of jumping open up front.
+  // The box changes width along with the slide, in either direction: pin it
+  // to the old width, then transition to the new one on the same clock and
+  // curve as the lines. The outgoing ghost still leaves past the fixed left
+  // edge, so closing early never cuts its tail short; the incoming line just
+  // emerges from under the right edge as that edge travels in.
   if (Math.abs(oldW - newW) > 0.5) {
     textEl.style.width = oldW + 'px';
-    if (newW > oldW) {
-      textEl.style.transition = `width ${PLAYER_SLIDE_MS}ms ${PLAYER_SLIDE_EASE}`;
-      void textEl.offsetWidth;
-      textEl.style.width = newW + 'px';
-    }
+    textEl.style.transition = `width ${PLAYER_SLIDE_MS}ms ${PLAYER_SLIDE_EASE}`;
+    void textEl.offsetWidth;
+    textEl.style.width = newW + 'px';
   }
 
-  const epoch = ++playerSlideEpoch;
   const opts = { duration: PLAYER_SLIDE_MS, easing: PLAYER_SLIDE_EASE, fill: 'both' };
   const anims = [];
   lines.forEach((m, i) => {
@@ -4176,7 +4174,7 @@ function startPlayerTextSlide(dir, oldTitleHtml, oldSubHtml, oldW){
     ], opts));
   });
 
-  const slide = { anims, ghosts, textEl, oldW, newW, epoch };
+  const slide = { anims, ghosts, textEl };
   playerSlide = slide;
   let remaining = anims.length;
   anims.forEach(a => a.addEventListener('finish', () => {
@@ -4192,29 +4190,10 @@ function finishPlayerSlide(slide){
   playerSlide = null;
   slide.anims.forEach(a => { try { a.cancel(); } catch (err) {} });
   slide.ghosts.forEach(g => g.remove());
-  const { textEl, oldW, newW, epoch } = slide;
-  if (Math.abs(oldW - newW) > 0.5) {
-    if (newW > oldW) {
-      // Already at the new width; the inline override has done its job.
-      textEl.style.transition = '';
-      textEl.style.width = '';
-    } else {
-      textEl.style.transition = `width ${PLAYER_SLIDE_SETTLE_MS}ms cubic-bezier(.4,0,.2,1)`;
-      void textEl.offsetWidth;
-      textEl.style.width = newW + 'px';
-      const settle = () => {
-        if (playerSlideEpoch !== epoch) return;
-        textEl.style.transition = '';
-        textEl.style.width = '';
-      };
-      textEl.addEventListener('transitionend', function onEnd(e){
-        if (e.propertyName !== 'width') return;
-        textEl.removeEventListener('transitionend', onEnd);
-        settle();
-      });
-      setTimeout(settle, PLAYER_SLIDE_SETTLE_MS + 90);
-    }
-  }
+  // The box has reached its new width with the slide; drop the inline
+  // override so it goes back to sizing itself.
+  slide.textEl.style.transition = '';
+  slide.textEl.style.width = '';
   startMarquees();
 }
 
