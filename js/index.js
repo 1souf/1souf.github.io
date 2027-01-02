@@ -4218,6 +4218,96 @@ function finishPlayerSlide(slide){
   startMarquees();
 }
 
+/* ---------------- cover flip ----------------
+
+   When a track brings a different cover with it, the artwork turns over like
+   a card in step with the text slide: the first half rotates it edge-on, the
+   new image is swapped in while it is invisible, and the second half turns
+   it face-on again. Forward turns the same way the lines travel; stepping
+   back mirrors it. A single <img> is enough for that - at the midpoint the
+   element is edge-on, so resetting the rotation to the mirror angle and
+   swapping src in one go reads as one continuous half-turn.
+
+   The incoming image is preloaded before the turn starts so the face-on half
+   never reveals an undecoded picture. */
+
+const PLAYER_COVER_FLIP_MS = PLAYER_SLIDE_MS;
+const PLAYER_COVER_HALF_MS = PLAYER_COVER_FLIP_MS / 2;
+let playerCoverFlip = null;
+
+function cancelPlayerCoverFlip(){
+  if (!playerCoverFlip) return;
+  const f = playerCoverFlip;
+  playerCoverFlip = null;
+  f.anims.forEach(a => { try { a.cancel(); } catch (err) {} });
+  // If the turn was cancelled before the swap, land on the cover it was
+  // heading for so the next flip starts from what the track actually owns.
+  if (f.next !== null && !f.swapped) {
+    const img = el('playerCover');
+    if (f.next) img.src = f.next; else img.removeAttribute('src');
+  }
+}
+
+function setPlayerCover(url, dir, animate){
+  const img = el('playerCover');
+  const next = url || '';
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Drop any turn still in flight first; it lands on the cover it was
+  // heading for, which is the one this change starts from.
+  cancelPlayerCoverFlip();
+  const cur = img.getAttribute('src') || '';
+  const same = next === cur;
+  if (!animate || reduce || (same && !next)) {
+    if (next) { if (img.getAttribute('src') !== next) img.src = next; }
+    else img.removeAttribute('src');
+    return;
+  }
+
+  const flip = { anims: [], next, swapped: false };
+  playerCoverFlip = flip;
+
+  const turn = dir < 0 ? 90 : -90;
+  const start = () => {
+    if (playerCoverFlip !== flip) return;
+    const first = img.animate([
+      { transform: 'rotateY(0deg)' },
+      { transform: `rotateY(${turn}deg)` }
+    ], { duration: PLAYER_COVER_HALF_MS, easing: 'cubic-bezier(.45,.05,.75,.55)', fill: 'both' });
+    flip.anims.push(first);
+    first.finished.then(() => {
+      if (playerCoverFlip !== flip) return;
+      // Edge-on: the swap is invisible. The second half starts from the
+      // mirror angle, which looks identical at 90deg, and turns to face-on.
+      flip.swapped = true;
+      if (next) img.src = next; else img.removeAttribute('src');
+      const second = img.animate([
+        { transform: `rotateY(${-turn}deg)` },
+        { transform: 'rotateY(0deg)' }
+      ], { duration: PLAYER_COVER_HALF_MS, easing: 'cubic-bezier(.25,.45,.35,1)', fill: 'both' });
+      flip.anims.push(second);
+      first.cancel();
+      second.finished.then(() => {
+        if (playerCoverFlip !== flip) return;
+        playerCoverFlip = null;
+        second.cancel();
+      }).catch(() => {});
+    }).catch(() => {});
+  };
+
+  // Only a genuinely different image needs waiting for; a track from the same
+  // album turns the cover it already has, and no-cover turns at once.
+  if (next && !same) {
+    const pre = new Image();
+    let done = false;
+    const go = () => { if (done) return; done = true; start(); };
+    pre.onload = go;
+    pre.onerror = go;
+    pre.src = next;
+  } else {
+    start();
+  }
+}
+
 // The sidebar's disclaimer used to be a scrolling line (the same marquee the
 // player's title uses) because it had to fit in one 46px row. It wraps inside
 // the info panel now, so that whole second marquee - counter, timer and the
@@ -4368,9 +4458,10 @@ function playSongAt(idx, rowEl, songs, artistName, albumCoverUrl, album, fromQue
   syncMediaSessionPosition(true);
   // A slide kicks the marquee off itself once the lines have landed.
   if (!slid) startMarquees();
-  const playerCoverEl = el('playerCover');
-  if (currentAlbumCover) { playerCoverEl.src = currentAlbumCover; }
-  else { playerCoverEl.removeAttribute('src'); }
+  // The artwork turns over on every real track change - including within one
+  // album, where the same cover simply turns back to face the room again.
+  const trackChanged = prevSongs !== songs || prevIdx !== idx;
+  setPlayerCover(currentAlbumCover || '', slideDir, barWasVisible && autoplay && trackChanged);
   // The player bar only carries the download icon now — the YouTube link is
   // surfaced in the song row itself ("YouTube Video • Artist, Features").
   const downloadBtn = el('playerDownload');
@@ -5511,6 +5602,7 @@ el('closeBtn').addEventListener('click', () => {
   audioEl.load();
   el('player').style.display = 'none';
   cancelPlayerSlide();
+  cancelPlayerCoverFlip();
   stopMarquees();
   if (currentRowEl) { resetRowVisual(currentRowEl); currentRowEl = null; }
   currentSongIndex = -1;

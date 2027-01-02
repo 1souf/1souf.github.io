@@ -1320,8 +1320,8 @@ html.sb-collapsed .player{left:calc(64px + var(--shell-gap) * 2);}
    starts at the rail's edge, exactly as the bar's does. */
 html.sb-collapsed .toast{left:calc(64px + var(--shell-gap) * 2);}
 .player-left{display:flex; align-items:center; gap:16px; flex:1 1 0; min-width:var(--player-side-min); overflow:hidden;}
-.player-track{display:flex; align-items:center; gap:12px; min-width:0; overflow:hidden;}
-.player-cover{width:56px; height:56px; background:var(--bg-elevated); flex-shrink:0; object-fit:cover; border-radius:6px; cursor:pointer;}
+.player-track{display:flex; align-items:center; gap:12px; min-width:0; overflow:hidden; perspective:520px;}
+.player-cover{width:56px; height:56px; background:var(--bg-elevated); flex-shrink:0; object-fit:cover; border-radius:6px; cursor:pointer; transform-style:preserve-3d; will-change:transform;}
 .player-text{overflow:hidden; min-width:0;}
 .marquee-mask{overflow:hidden; white-space:nowrap; position:relative; display:block;}
 /* Soft edge fade for the marquee, done with a real mask on the clipping box.
