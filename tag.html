@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>❤︎ — Tag Editor</title>
+<link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tag.css">
+</head>
+<body>
+
+<div class="wrap">
+  <header class="topbar">
+    <a href="index.html" class="back-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      Back to Archive
+    </a>
+    <span class="top-note"><span class="top-dot" aria-hidden="true"></span>Runs offline · files never leave your device</span>
+  </header>
+
+  <div class="page-head">
+    <h1>Tag Editor</h1>
+    <p>Rewrite the tags on an MP3, FLAC or M4A file — cover, artist, album, numbering, advisory. Only the tag container is rebuilt; the audio stream is copied byte for byte and never re-encoded.</p>
+  </div>
+
+  <!-- Empty state: the file picker lives here. The whole box is clickable
+       and it is also the drop target for the first file. -->
+  <section class="dropzone" id="dropzone" aria-label="Open an audio file">
+    <input type="file" id="fileInput" accept=".mp3,.flac,.m4a,.mp4,.m4b,audio/mpeg,audio/flac,audio/mp4,audio/x-flac" hidden>
+    <div class="dz-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path><path d="M4 20h16"></path></svg>
+    </div>
+    <h2 class="dz-title">Drop an audio file here</h2>
+    <p class="dz-sub">or pick one from your computer to start editing its tags</p>
+    <button class="btn primary" id="browseBtn" type="button">Choose file</button>
+    <div class="fmt-chips" aria-hidden="true"><span class="chip">MP3</span><span class="chip">FLAC</span><span class="chip">M4A</span></div>
+    <p class="dz-error" id="dropError" role="alert" hidden></p>
+  </section>
+
+  <!-- Editor: shown once a file has been parsed. -->
+  <section class="editor" id="editor" hidden aria-label="Tag editor">
+    <div class="file-row">
+      <div class="file-id">
+        <span class="badge" id="fileFormat">MP3</span>
+        <span class="file-name" id="fileName">—</span>
+        <span class="file-meta" id="fileMeta">—</span>
+      </div>
+      <button class="btn ghost small" id="changeBtn" type="button">Choose another</button>
+    </div>
+
+    <div class="editor-grid">
+      <aside class="panel cover-panel">
+        <div class="panel-title">Cover art</div>
+        <div class="cover-frame" id="coverFrame">
+          <img id="coverImg" alt="Current cover art" hidden>
+          <div class="cover-empty" id="coverEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>
+            <span>No cover</span>
+          </div>
+        </div>
+        <div class="cover-actions">
+          <button class="btn ghost small" id="coverAddBtn" type="button">Add cover</button>
+          <button class="btn ghost small" id="coverRemoveBtn" type="button" hidden>Remove</button>
+        </div>
+        <input type="file" id="coverInput" accept="image/jpeg,image/png" hidden>
+        <p class="hint" id="coverHint">JPEG or PNG, embedded as the front cover. You can also drop an image onto the frame.</p>
+      </aside>
+
+      <div class="col">
+        <section class="panel">
+          <div class="panel-title">Track</div>
+          <div class="fields">
+            <div class="field span2">
+              <label for="fTitle">Title</label>
+              <input class="input" id="fTitle" type="text" autocomplete="off" spellcheck="false" placeholder="Song title">
+            </div>
+            <div class="field">
+              <label for="fArtist">Artist</label>
+              <input class="input" id="fArtist" type="text" autocomplete="off" spellcheck="false" placeholder="Artist name">
+            </div>
+            <div class="field">
+              <label for="fAlbumArtist">Album artist</label>
+              <input class="input" id="fAlbumArtist" type="text" autocomplete="off" spellcheck="false" placeholder="Album artist">
+            </div>
+            <div class="field span2">
+              <label for="fAlbum">Album</label>
+              <input class="input" id="fAlbum" type="text" autocomplete="off" spellcheck="false" placeholder="Album name">
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">Release details</div>
+          <div class="fields three">
+            <div class="field">
+              <label for="fYear">Year</label>
+              <input class="input" id="fYear" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="2024">
+            </div>
+            <div class="field">
+              <label for="fTrack">Track no.</label>
+              <input class="input" id="fTrack" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="1">
+            </div>
+            <div class="field">
+              <label for="fDisc">Disc no.</label>
+              <input class="input" id="fDisc" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="1">
+            </div>
+            <div class="field span3">
+              <label id="advLabel">iTunes advisory</label>
+              <div class="adv-row">
+                <div class="seg" role="radiogroup" aria-labelledby="advLabel">
+                  <button type="button" role="radio" data-adv="0" aria-checked="true" class="on">0 · None</button>
+                  <button type="button" role="radio" data-adv="1" aria-checked="false">1 · Explicit</button>
+                </div>
+                <span class="hint adv-hint">Stored as <code>ITUNESADVISORY</code></span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Floating export bar: same glass pane as the archive's player bar. -->
+<div class="export-bar" id="exportBar" hidden>
+  <div class="export-info">
+    <img class="export-thumb" id="barCover" alt="" hidden>
+    <div class="export-text">
+      <div class="export-name" id="barName">—</div>
+      <div class="export-status" id="barStatus" aria-live="polite">No changes yet</div>
+    </div>
+  </div>
+  <div class="export-actions">
+    <button class="btn ghost" id="revertBtn" type="button" disabled>Revert</button>
+    <button class="btn primary" id="exportBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+      Export file
+    </button>
+  </div>
+</div>
+
+<!-- Shown while dragging a file over the window (outside the cover frame). -->
+<div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+  <div class="drop-overlay-card">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"></path><path d="m7 9 5-5 5 5"></path><path d="M4 20h16"></path></svg>
+    <span id="overlayText">Drop to edit tags</span>
+  </div>
+</div>
+
+<script src="js/tag-core.js"></script>
+<script src="js/tag.js"></script>
+
+</body>
+</html>
