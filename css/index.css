@@ -1377,6 +1377,16 @@ html.sb-collapsed .toast{left:calc(64px + var(--shell-gap) * 2);}
    mirrors .player-title, which jumps to the album. */
 .player-sub-credit{cursor:pointer;}
 .player-sub-credit:hover, .player-sub-credit:focus-visible{text-decoration:underline;}
+/* The outgoing line during a track-change slide (see startPlayerTextSlide):
+   a clone of the old title/credit parked on top of the real one and carried
+   out of the mask. width:max-content keeps it at its full text width so the
+   travel can be measured even when the old line was wider than the box. */
+.player-line-ghost{
+  position:absolute; left:0; top:0; width:max-content; max-width:none;
+  pointer-events:none; user-select:none; -webkit-user-select:none;
+  cursor:default; will-change:transform;
+}
+.player-line-ghost:hover{text-decoration:none;}
 .player-links{display:flex; align-items:center; gap:11px; flex-shrink:0;}
 .player-links .link-icon svg{width:15px; height:15px;}
 

@@ -4034,10 +4034,11 @@ function startMarquees(){
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (gen !== marqueeGeneration) return;
     [titleMarquee, subMarquee].forEach(m => {
-      // Measured on the mask (the element that actually clips), not the
-      // text node itself, since scrollWidth is only meaningful on the
-      // element that establishes the clipped/scrollable box.
-      const overflow = m.mask.scrollWidth - m.mask.clientWidth;
+      // Measured on the inner line rather than the mask: the mask's own
+      // scrollWidth would also count the slide ghosts parked inside it.
+      // The inner is the text box itself, so its scrollWidth is the width
+      // the line needs, clipped or not.
+      const overflow = m.inner.scrollWidth - m.mask.clientWidth;
       m.distance = overflow > 1 ? overflow : 0;
       marqueeSetFade(m, m.distance > 0 ? FADE_RIGHT : FADE_NONE);
     });
@@ -4047,7 +4048,175 @@ function startMarquees(){
   }));
 }
 
-window.addEventListener('resize', () => { if (el('player').style.display !== 'none') startMarquees(); });
+window.addEventListener('resize', () => {
+  // A resize mid-slide would leave the ghosts hanging at their old travel
+  // distance, so drop the slide and let the marquee re-measure the new box.
+  cancelPlayerSlide();
+  if (el('player').style.display !== 'none') startMarquees();
+});
+
+/* ---------------- track-change slide ----------------
+
+   When the bar changes track, the title and artist lines leave as one block
+   and the new pair follows in behind them: forward (a song ending, a skip
+   ahead) exits left and enters from the right; stepping back reverses it.
+   The outgoing lines are cloned into ghosts inside the masks so the real
+   spans are free to take the new text straight away; the masks clip both,
+   which makes each line a proper viewport instead of relying on a fade.
+
+   The ghosts carry the marquee's current offset so a title that was mid-
+   scroll doesn't jump back to its start on the way out, and the box keeps
+   the wider of the two pairs for the length of the slide so neither the
+   outgoing tail is cut short nor the incoming text starts inside the box. */
+
+const PLAYER_SLIDE_MS = 380;
+const PLAYER_SLIDE_SETTLE_MS = 240;
+const PLAYER_SLIDE_EASE = 'cubic-bezier(.3,.7,.3,1)';
+let playerSlide = null;
+let playerSlideEpoch = 0;
+/* Direction handed to the next playSongAt() by callers that know better than
+   the tracklist comparison (queue, shuffle, random, wrapping past an end). */
+let pendingSlideDir = 0;
+
+function playerLineOffset(node){
+  const t = getComputedStyle(node).transform;
+  if (!t || t === 'none') return 0;
+  try { return new DOMMatrixReadOnly(t).m41 || 0; }
+  catch (err) {
+    const m = t.match(/matrix\(([^)]+)\)/);
+    return m ? parseFloat(m[1].split(',')[4]) || 0 : 0;
+  }
+}
+
+function snapMarqueeFadeNone(m){
+  // Cancel any fade transition still in flight first: a leg leaves a delayed
+  // transition on the retiring edge (see marqueeSetLegFade), and changing the
+  // inline target/duration does not cancel a transition that is already
+  // running - the edge would stay faded for the rest of the old leg, right
+  // over the incoming line.
+  m.mask.getAnimations().forEach(a => {
+    if (a.transitionProperty === '--mq-fade-l' || a.transitionProperty === '--mq-fade-r') a.cancel();
+  });
+  m.mask.style.transitionDuration = '0s';
+  m.mask.style.transitionDelay = '0s';
+  m.mask.style.transitionTimingFunction = 'linear';
+  m.mask.style.setProperty('--mq-fade-l', '0px');
+  m.mask.style.setProperty('--mq-fade-r', '0px');
+}
+
+function cancelPlayerSlide(){
+  playerSlideEpoch++;
+  if (!playerSlide) return;
+  const s = playerSlide;
+  playerSlide = null;
+  s.anims.forEach(a => { try { a.cancel(); } catch (err) {} });
+  s.ghosts.forEach(g => g.remove());
+  if (s.textEl) { s.textEl.style.transition = ''; s.textEl.style.width = ''; }
+}
+
+function startPlayerTextSlide(dir, oldTitleHtml, oldSubHtml, oldW){
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const textEl = el('playerTitleMask').parentElement;
+  const lines = [titleMarquee, subMarquee];
+  const oldHtml = [oldTitleHtml, oldSubHtml];
+
+  // Stop the marquee where it stands; the old lines are captured below.
+  marqueeGeneration++;
+  lines.forEach(m => { if (m.timer) { clearTimeout(m.timer); m.timer = null; } });
+  snapMarqueeFadeNone(titleMarquee);
+  snapMarqueeFadeNone(subMarquee);
+
+  const newW = textEl.getBoundingClientRect().width;
+  const x0 = lines.map(m => playerLineOffset(m.inner));
+
+  const ghosts = [];
+  let travel = Math.max(oldW, newW, 1);
+  lines.forEach((m, i) => {
+    const ghost = document.createElement('div');
+    ghost.className = m.inner.className + ' player-line-ghost';
+    ghost.innerHTML = oldHtml[i];
+    ghost.removeAttribute('id');
+    ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.transform = `translateX(${x0[i]}px)`;
+    m.mask.appendChild(ghost);
+    ghosts.push(ghost);
+  });
+  // Widths are readable now that the ghosts are laid out. A ghost's right
+  // edge is x0 + its own width; the travel has to carry that past zero, and
+  // the incoming line starts a full travel away so it is hidden at the start.
+  ghosts.forEach((g, i) => {
+    travel = Math.max(travel, x0[i] + g.getBoundingClientRect().width);
+  });
+  travel = Math.ceil(travel) + 2;
+
+  // Hold the wider box for the slide. When the new pair is wider the box
+  // opens along with the slide instead of jumping open up front.
+  if (Math.abs(oldW - newW) > 0.5) {
+    textEl.style.width = oldW + 'px';
+    if (newW > oldW) {
+      textEl.style.transition = `width ${PLAYER_SLIDE_MS}ms ${PLAYER_SLIDE_EASE}`;
+      void textEl.offsetWidth;
+      textEl.style.width = newW + 'px';
+    }
+  }
+
+  const epoch = ++playerSlideEpoch;
+  const opts = { duration: PLAYER_SLIDE_MS, easing: PLAYER_SLIDE_EASE, fill: 'both' };
+  const anims = [];
+  lines.forEach((m, i) => {
+    marqueeSetX(m, 0, false);
+    anims.push(ghosts[i].animate([
+      { transform: `translateX(${x0[i]}px)` },
+      { transform: `translateX(${x0[i] - dir * travel}px)` }
+    ], opts));
+    anims.push(m.inner.animate([
+      { transform: `translateX(${dir * travel}px)` },
+      { transform: 'translateX(0px)' }
+    ], opts));
+  });
+
+  const slide = { anims, ghosts, textEl, oldW, newW, epoch };
+  playerSlide = slide;
+  let remaining = anims.length;
+  anims.forEach(a => a.addEventListener('finish', () => {
+    if (playerSlide !== slide) return;
+    if (--remaining > 0) return;
+    finishPlayerSlide(slide);
+  }));
+  return true;
+}
+
+function finishPlayerSlide(slide){
+  if (playerSlide !== slide) return;
+  playerSlide = null;
+  slide.anims.forEach(a => { try { a.cancel(); } catch (err) {} });
+  slide.ghosts.forEach(g => g.remove());
+  const { textEl, oldW, newW, epoch } = slide;
+  if (Math.abs(oldW - newW) > 0.5) {
+    if (newW > oldW) {
+      // Already at the new width; the inline override has done its job.
+      textEl.style.transition = '';
+      textEl.style.width = '';
+    } else {
+      textEl.style.transition = `width ${PLAYER_SLIDE_SETTLE_MS}ms cubic-bezier(.4,0,.2,1)`;
+      void textEl.offsetWidth;
+      textEl.style.width = newW + 'px';
+      const settle = () => {
+        if (playerSlideEpoch !== epoch) return;
+        textEl.style.transition = '';
+        textEl.style.width = '';
+      };
+      textEl.addEventListener('transitionend', function onEnd(e){
+        if (e.propertyName !== 'width') return;
+        textEl.removeEventListener('transitionend', onEnd);
+        settle();
+      });
+      setTimeout(settle, PLAYER_SLIDE_SETTLE_MS + 90);
+    }
+  }
+  startMarquees();
+}
 
 // The sidebar's disclaimer used to be a scrolling line (the same marquee the
 // player's title uses) because it had to fit in one 46px row. It wraps inside
@@ -4084,6 +4253,9 @@ function setRowPlayingVisual(rowEl, playing){
 }
 
 function playSongAt(idx, rowEl, songs, artistName, albumCoverUrl, album, fromQueue, autoplay = true){
+  // Consumed up front so a hint can never leak onto a later, unrelated start.
+  const slideHint = pendingSlideDir;
+  pendingSlideDir = 0;
   // songs/artistName/albumCoverUrl/album are only passed explicitly when the user
   // is starting playback from an album's page (a real click) or when the
   // queue is being consumed (see fromQueue below). Calls that are just
@@ -4102,6 +4274,18 @@ function playSongAt(idx, rowEl, songs, artistName, albumCoverUrl, album, fromQue
   const song = songs[idx];
   if (!song || !song.playLink) { showToast("No source file linked for this song yet."); return; }
   if (isDemoMode && song.playLink === "#") { showToast("This is demo data — connect your sheet to enable real playback."); return; }
+
+  // The bar's title/artist lines slide from one track to the next; remember
+  // what they were showing, and where in the tracklist we were coming from,
+  // before anything below overwrites either.
+  const prevSongs = currentAlbumSongs;
+  const prevIdx = currentSongIndex;
+  cancelPlayerSlide();
+  const barWasVisible = el('player').style.display !== 'none';
+  const playerTextEl = el('playerTitleMask').parentElement;
+  const oldBarW = barWasVisible ? playerTextEl.getBoundingClientRect().width : 0;
+  const oldTitleHtml = el('playerTitle').innerHTML;
+  const oldSubHtml = el('playerSub').innerHTML;
 
   // If the track that's starting is one sitting in the queue, it's
   // happening now — pull it out so it doesn't play again later. Covers
@@ -4162,6 +4346,17 @@ function playSongAt(idx, rowEl, songs, artistName, albumCoverUrl, album, fromQue
   // startMarquees() below so the marquee measures the finished line.
   el('playerSubArtist').innerHTML = creditLinksHtml(shownCredit);
   el('playerSubFeatures').innerHTML = song.features ? ", " + creditLinksHtml(song.features) : "";
+  // Slide the lines only when the bar was already up showing something else,
+  // and only for a real start (the restored, paused track just appears).
+  const linesChanged = oldTitleHtml !== el('playerTitle').innerHTML
+    || oldSubHtml !== el('playerSub').innerHTML;
+  const slideDir = slideHint === 1 || slideHint === -1
+    ? slideHint
+    : (prevSongs === songs && prevIdx >= 0 && idx < prevIdx ? -1 : 1);
+  let slid = false;
+  if (barWasVisible && autoplay && linesChanged) {
+    slid = startPlayerTextSlide(slideDir, oldTitleHtml, oldSubHtml, oldBarW);
+  }
   // Tab title: the site's own title first, then what is playing.
   // "❤︎ — Song Title • Artist Name"
   document.title = `${DEFAULT_TITLE} — ${plainSongName(song.name)} • ${shownCredit}${song.features ? ", " + song.features : ""}`;
@@ -4171,7 +4366,8 @@ function playSongAt(idx, rowEl, songs, artistName, albumCoverUrl, album, fromQue
   updateMediaSessionMetadata(song, shownCredit, currentAlbumName, currentAlbumCover);
   syncMediaSessionState();
   syncMediaSessionPosition(true);
-  startMarquees();
+  // A slide kicks the marquee off itself once the lines have landed.
+  if (!slid) startMarquees();
   const playerCoverEl = el('playerCover');
   if (currentAlbumCover) { playerCoverEl.src = currentAlbumCover; }
   else { playerCoverEl.removeAttribute('src'); }
@@ -4783,6 +4979,9 @@ function playRandomSong(){
   // The row is only highlighted when the album it lives on happens to be the
   // page on screen; rowElForSongs() returns null otherwise, which is exactly
   // what an album page for a different album should show.
+  // A draw is always "the next song", even if it happens to sit earlier in
+  // the same album's tracklist.
+  pendingSlideDir = 1;
   playSongAt(pick.idx, rowElForSongs(pick.album.songs, pick.idx), pick.album.songs,
     pick.artistName, (pick.album.cover || "").trim(), pick.album);
   // Armed after the call, never before: playSongAt() clears the mode on every
@@ -4799,6 +4998,7 @@ function stepRandomHistory(dir){
   if (target < 0 || target >= randomHistory.length) return false;
   const entry = randomHistory[target];
   randomPos = target;
+  pendingSlideDir = dir;
   playSongAt(entry.idx, rowElForSongs(entry.album.songs, entry.idx), entry.album.songs,
     entry.artistName, (entry.album.cover || "").trim(), entry.album);
   // Re-armed after the call, same as a draw: playSongAt() ends the run.
@@ -4896,6 +5096,7 @@ audioEl.addEventListener('ended', () => {
     saveResumeContextIfNeeded();
     const next = songQueue.shift();
     renderQueuePanel();
+    pendingSlideDir = 1;
     playSongAt(next.idx, rowElForSongs(next.songs, next.idx), next.songs, next.artistName, next.albumCoverUrl, next.album, true);
     return;
   }
@@ -4931,6 +5132,7 @@ audioEl.addEventListener('ended', () => {
   if (isShuffle) {
     const choices = playable.filter(i => i !== currentSongIndex);
     const pick = choices.length ? choices[Math.floor(Math.random() * choices.length)] : currentSongIndex;
+    pendingSlideDir = 1;
     playSongAt(pick, currentPlayingRowEl(pick));
     return;
   }
@@ -4944,6 +5146,7 @@ audioEl.addEventListener('ended', () => {
   // Reached the end of the tracklist — loop back around to the start of
   // the album (this always happens now; the loop button is only about
   // repeating a single track, not whether the album wraps).
+  pendingSlideDir = 1;
   playSongAt(playable[0], currentPlayingRowEl(playable[0]));
 });
 el('prevBtn').addEventListener('click', () => {
@@ -4971,6 +5174,7 @@ function stepTrack(dir){
     saveResumeContextIfNeeded();
     const next = songQueue.shift();
     renderQueuePanel();
+    pendingSlideDir = 1;
     playSongAt(next.idx, rowElForSongs(next.songs, next.idx), next.songs, next.artistName, next.albumCoverUrl, next.album, true);
     return;
   }
@@ -5005,6 +5209,7 @@ function stepTrack(dir){
   if (isShuffle && dir === 1) {
     const choices = playable.filter(i => i !== currentSongIndex);
     const pick = choices.length ? choices[Math.floor(Math.random() * choices.length)] : currentSongIndex;
+    pendingSlideDir = 1;
     playSongAt(pick, currentPlayingRowEl(pick));
     return;
   }
@@ -5018,7 +5223,9 @@ function stepTrack(dir){
     i += dir;
   }
   // Ran off the start/end of the tracklist — wrap around to the other end.
+  // The slide still follows the key that was pressed, not the jump in index.
   const wrap = dir === 1 ? playable[0] : playable[playable.length - 1];
+  pendingSlideDir = dir;
   playSongAt(wrap, currentPlayingRowEl(wrap));
 }
 
@@ -5303,6 +5510,7 @@ el('closeBtn').addEventListener('click', () => {
   audioEl.removeAttribute('src');
   audioEl.load();
   el('player').style.display = 'none';
+  cancelPlayerSlide();
   stopMarquees();
   if (currentRowEl) { resetRowVisual(currentRowEl); currentRowEl = null; }
   currentSongIndex = -1;
